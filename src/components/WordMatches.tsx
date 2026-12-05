@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
+import { toSymbols } from '../core/cipher.ts';
 import type { WordShape } from '../core/patterns.ts';
 import { useMatches } from '../state/matches.ts';
 import { usePuzzle } from '../state/store.ts';
+
+/** The guesses that turn the cipher word into `word` (matches always line up letter for letter). */
+function guessesFor(shape: WordShape, word: string): Record<string, string> {
+  const letters = toSymbols(word);
+  const guesses: Record<string, string> = {};
+  shape.ciphers.forEach((cipher, i) => {
+    if (cipher !== null && letters[i]) guesses[cipher] = letters[i]!;
+  });
+  return guesses;
+}
 
 /**
  * The number of dictionary words a cipher word could still be, as a small
@@ -12,6 +23,7 @@ export function MatchBadge({ shape, posKey }: { shape: WordShape; posKey: string
   const isOpen = useMatches((s) => s.openWord === posKey);
   const setOpenWord = useMatches((s) => s.setOpenWord);
   const hasConflict = usePuzzle((s) => shape.ciphers.some((c) => c !== null && s.conflicted.has(c)));
+  const setGuesses = usePuzzle((s) => s.setGuesses);
   const wrapper = useRef<HTMLSpanElement>(null);
   const [alignRight, setAlignRight] = useState(false);
 
@@ -80,11 +92,24 @@ export function MatchBadge({ shape, posKey }: { shape: WordShape; posKey: string
               : count > top.length
                 ? `The ${top.length} most common of ${count.toLocaleString()} matching words:`
                 : `${count.toLocaleString()} matching ${count === 1 ? 'word' : 'words'}, most common first:`}
+            {top.length > 0 && ' Click one to fill it in.'}
           </p>
           {top.length > 0 && (
-            <ul className="flex max-h-60 flex-wrap gap-x-3 gap-y-1 overflow-y-auto font-mono text-sm">
+            <ul className="-mx-1 flex max-h-60 flex-wrap gap-y-0.5 overflow-y-auto font-mono text-sm">
               {top.map((word) => (
-                <li key={word}>{word}</li>
+                <li key={word}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGuesses(guessesFor(shape, word));
+                      setOpenWord(null);
+                    }}
+                    aria-label={`Fill in ${word}`}
+                    className="rounded px-1 hover:bg-teal-100 hover:text-teal-900 focus:bg-teal-100 focus:text-teal-900 focus:outline-none dark:hover:bg-teal-900 dark:hover:text-teal-100 dark:focus:bg-teal-900 dark:focus:text-teal-100"
+                  >
+                    {word}
+                  </button>
+                </li>
               ))}
             </ul>
           )}

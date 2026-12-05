@@ -11,13 +11,15 @@ Live site: https://keymasterofgozer.github.io/substitution-cypher-tools/
 - Solution box over every cipher letter; a guess fills every matching box
 - Focus jumps to the next unsolved box; arrow keys, Home/End, Space and Backspace to move
 - Same-letter highlighting, and conflict highlighting when two cipher letters share a guess
-- Key panel with letter counts, and the list of unused plaintext letters
+- Key panel in frequency order with counts and percentages, next to the selected dictionary's letter frequencies (used letters faded), plus the unused plaintext letters
+- Letter pairs and doubled letters, compared with the dictionary's
 - Plaintext alphabet setting for extra letters such as Þ and Ŋ
-- Undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Shift+Z) and reset
+- Undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Shift+Z), reset, and copying out the plaintext
 - Autosave in the browser (`localStorage`); nothing leaves your machine
 - Dictionary picker: an English word-frequency list, downloaded once and kept in the browser (IndexedDB), loaded in a background worker
 - Substitution variants: English with thorn (th → þ) and with thorn and eng (ng → ŋ) built in, plus your own rule sets, generated in the browser; download any list as a text file
-- Live word matching: under each cipher word, the number of dictionary words that fit its letter pattern and your guesses; click it for the most common matches
+- Live word matching: under each cipher word, the number of dictionary words that fit its letter pattern and your guesses; click it for the most common matches, and click a match to fill in the word
+- Save and open puzzle files (JSON), fill in the key from a keyword, and make practice puzzles by encrypting your own text
 
 See [PLAN.md](PLAN.md) for the full plan and milestones.
 

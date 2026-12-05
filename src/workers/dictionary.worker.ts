@@ -6,6 +6,7 @@
  * that they aren't cached), and loaded lists are indexed for matching.
  */
 import { db } from '../db/db.ts';
+import { dictionaryFrequencies } from '../core/frequency.ts';
 import { buildPatternIndex, matchWord, type MatchResult, type PatternIndex } from '../core/patterns.ts';
 import { transformWordList, type Rule } from '../core/substitutions.ts';
 import {
@@ -166,6 +167,7 @@ async function load({ requestId, spec }: { requestId: number; spec: DictionarySp
     fromCache: base.fromCache,
     cached: base.cached,
     changed,
+    frequencies: dictionaryFrequencies(list),
     ms: Math.round(performance.now() - start),
   });
 }

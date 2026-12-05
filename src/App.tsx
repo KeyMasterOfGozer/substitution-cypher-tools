@@ -6,6 +6,7 @@ import { CiphertextInput } from './components/CiphertextInput.tsx';
 import { DictionaryPanel } from './components/DictionaryPanel.tsx';
 import { KeyPanel } from './components/KeyPanel.tsx';
 import { Toolbar } from './components/Toolbar.tsx';
+import { Tools } from './components/Tools.tsx';
 import { Workspace } from './components/Workspace.tsx';
 
 /**
@@ -107,7 +108,7 @@ export default function App() {
                   <p>
                     {noDictionary
                       ? 'Choose a dictionary below to see how many words each cipher word could be.'
-                      : 'The number under each word is how many dictionary words fit; click it for the list.'}
+                      : 'The number under each word is how many dictionary words fit; click it to see them and fill one in.'}
                   </p>
                 </div>
                 <Toolbar />
@@ -121,6 +122,13 @@ export default function App() {
               </div>
             </>
           )}
+        </section>
+
+        <section
+          aria-label="Tools"
+          className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50"
+        >
+          <Tools />
         </section>
 
         <section

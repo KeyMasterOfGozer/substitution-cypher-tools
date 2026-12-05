@@ -135,13 +135,19 @@ This lets the user try out a guess without first undoing an earlier one. Blockin
 - **Display:** each cipher word gets a badge with its number of matching words, updated on every guess. Clicking or hovering the word shows the matches, most frequent first. A word with 0 matches is flagged, since it points to a wrong guess (or a word missing from the dictionary).
 - **Conflicts give 0 matches:** if two ciphertext letters in one word map to the same plaintext letter, no dictionary word can fit, so the word always shows 0. That's expected; the conflict highlight already explains it, and the 0 badge should show it's caused by the conflict.
 - **Cost:** in the count ≥ 50 English list, the largest pattern groups are `ABCDE` (32,632 words) and `ABCDEF` (32,060). Python grouped all 481k words by pattern in under 2 seconds (measured). After each guess, only cipher words containing the changed ciphertext letter are refiltered, which should take a few milliseconds each (estimate).
-- Later, clicking a match could apply it as a guess for that word.
+- Clicking a match fills in the whole word as one undoable step (milestone 10).
 
 ### More analysis tools
 
 - **Frequency analysis:** count each ciphertext letter, with bigrams and doubled letters, compared with the selected dictionary's letter frequencies.
 - **Export/import** of a puzzle and its key as JSON, and copying out the plaintext.
 - **Puzzle tools:** build a key from a keyword, and encrypt a plaintext to make practice puzzles.
+- **Built (milestone 10):**
+  - The key panel lists cipher letters most common first, with count and share. Under it, the selected dictionary's letters, most common first with their share of running text (each word weighted by its count); letters already guessed are faded.
+  - A "Letter pairs and doubled letters" section compares the ciphertext's most common pairs and doubles (with what they decode to so far) against the dictionary's.
+  - Puzzle files (JSON with the text, key and alphabet) can be saved and opened; opening adds letters to the alphabet but never removes any, since undo doesn't cover the alphabet. "Copy plaintext" copies the text with `_` for unsolved letters.
+  - Keyword keys: the keyword (repeats dropped) then the rest of the alphabet, as the cipher or the plain alphabet, filled in as one undoable step.
+  - Practice puzzles: encrypt any text with a random key (optionally with no letter standing for itself) or a keyword, then load it as the puzzle.
 
 Automatic solvers are out of scope for now.
 
@@ -207,7 +213,7 @@ substitution-cypher-tools/
 7. **Word lists** (done): the build script, the trimmed English list, loading in the worker, caching in IndexedDB.
 8. **Word matching** (done): pattern index, per-word match counts, match list on click (a badge under each word opens it).
 9. **Substitutions** (done): rule sets, generated variants (English with Þ, with Ŋ), the dictionary manager, setting the workspace alphabet from the selected dictionary.
-10. **Analysis and polish:** frequency analysis, export/import, puzzle tools, mobile layout, accessibility.
+10. **Analysis and polish** (done): frequency analysis, export/import, puzzle tools, mobile layout, accessibility.
 
 ## Open questions
 

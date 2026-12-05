@@ -1,4 +1,5 @@
 /** Messages between the page and the dictionary worker. */
+import type { DictionaryFrequencies } from '../core/frequency.ts';
 import type { Key } from '../core/key.ts';
 import type { MatchResult, WordShape } from '../core/patterns.ts';
 import type { Rule } from '../core/substitutions.ts';
@@ -53,6 +54,8 @@ export type FromWorker =
       cached: boolean;
       /** Words the substitution rules changed (0 without rules). */
       changed: number;
+      /** Letter and pair frequencies, weighted by how often each word is used. */
+      frequencies: DictionaryFrequencies;
       ms: number;
     }
   | {

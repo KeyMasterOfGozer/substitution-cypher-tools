@@ -41,6 +41,14 @@ interface PuzzleState extends Snapshot {
   /** Guesses `plain` for `cipher`; a letter not yet in the alphabet is added to it. Undoable. */
   setGuess: (cipher: string, plain: string) => void;
   clearGuess: (cipher: string) => void;
+  /** Sets several guesses as one undoable step (e.g. filling in a whole word). */
+  setGuesses: (guesses: Readonly<Record<string, string>>) => void;
+  /**
+   * Starts over with a new puzzle as one undoable step: new text and the
+   * given key (empty by default). Letters in `alphabet` are added to the
+   * current alphabet.
+   */
+  loadPuzzle: (puzzle: { cipherText: string; key?: Key; alphabet?: readonly string[] }) => void;
   /** Clears every guess. Undoable. */
   resetKey: () => void;
   undo: () => void;
@@ -131,6 +139,25 @@ export const usePuzzle = create<PuzzleState>()(
           };
         }),
       clearGuess: (cipher) => set((state) => commit(state, state.cipherText, clearGuess(state.key, cipher))),
+      setGuesses: (guesses) =>
+        set((state) => {
+          let key = state.key;
+          let alphabet = state.alphabet;
+          for (const [cipher, plain] of Object.entries(guesses)) {
+            key = setGuess(key, cipher, plain);
+            if (key[cipher]) alphabet = addLetters(alphabet, key[cipher]);
+          }
+          return { ...commit(state, state.cipherText, key), alphabet };
+        }),
+      loadPuzzle: ({ cipherText, key = EMPTY_KEY, alphabet }) =>
+        set((state) => {
+          // Letters are only ever added (undo doesn't cover the alphabet, so never take any away).
+          let nextAlphabet = addLetters(state.alphabet, (alphabet ?? []).join(''));
+          for (const plain of Object.values(key)) nextAlphabet = addLetters(nextAlphabet, plain);
+          const changes = commit(state, cipherText, key);
+          // commit skips an identical text and key; still apply the alphabet.
+          return { ...changes, alphabet: nextAlphabet };
+        }),
       resetKey: () =>
         set((state) => (Object.keys(state.key).length === 0 ? {} : commit(state, state.cipherText, EMPTY_KEY))),
       undo: () =>
