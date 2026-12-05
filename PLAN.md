@@ -1,0 +1,217 @@
+# Substitution Cipher Tools: Project Plan
+
+## Goal
+
+A browser tool for solving simple substitution ciphers by hand. The user enters a ciphertext, and the tool turns it into an interactive workspace modeled on the one at [decipher.wtf](https://decipher.wtf/): every ciphertext letter gets an empty solution box above it. When the user puts a letter in one solution box, every other box over the same ciphertext letter fills in too.
+
+After the first version, the tool grows dictionary-based help: word-frequency lists (including variants such as English written with thorn, Þ, for "th"), and live counts of the dictionary words each cipher word could still be.
+
+## Requirements
+
+These are the project's fixed requirements:
+
+1. **The GUI is browser-based.**
+2. **Processing is local, in the browser.** No backend and no network calls besides loading the site's own files. The ciphertext never leaves the user's machine.
+3. **Cipher workspace.** Entering a ciphertext builds a workspace of solution boxes, each with its ciphertext letter underneath. Putting a letter in a solution box fills every other solution box that has the same ciphertext letter.
+
+## Decisions so far
+
+| Topic | Decision |
+|---|---|
+| Hosting | GitHub Pages, from a public GitHub repo |
+| Stack | React + Vite + TypeScript, matching the diceroller frontend |
+| Already-used letters | Allow them, and highlight the conflict |
+| Plaintext alphabet | Configurable, not fixed to A–Z, so letters like Þ and Ŋ can be used. A workspace setting in Part 1, then supplied by the selected dictionary in Part 2 |
+
+Everything else below is a proposal and can change.
+
+## Reference behavior (decipher.wtf)
+
+Notes on how the reference workspace behaves (behavior only; this project will have its own look):
+
+- Each letter is a solution box with its ciphertext letter underneath. Spaces and punctuation (`,` `.`) appear in the text but have no box.
+- Lines wrap between words, never in the middle of one.
+- The focused box is highlighted, and every other box over the same ciphertext letter gets a lighter highlight.
+- Entering a letter fills it in everywhere that ciphertext letter appears. Focus then moves to the next empty box.
+- A plaintext letter that's already in use can't be used again: its on-screen key turns gray. (This project allows it instead; see below.)
+- It has an on-screen keyboard with a delete key, ←/→ buttons to move between boxes, and a reset button.
+- Its hints, "give up" and the solved check are game features for its daily puzzle. They don't apply here, because this tool has no known answer.
+
+## Part 1: the cipher workspace (initial site)
+
+### Input
+
+- A text area where the user pastes or types the ciphertext, plus a button to build the workspace from it.
+- Letters are compared case-insensitively and shown in uppercase.
+- Line breaks in the input are kept.
+
+### Workspace layout
+
+- One **cell** per character of the ciphertext.
+- A letter cell has two parts stacked vertically: an editable one-character **solution box** on top, and the read-only **ciphertext letter** underneath.
+- Spaces, digits and punctuation are shown as-is with no box, and they are not part of the key.
+- Cells are grouped into words, and lines wrap only between words.
+- Text is handled by Unicode code points, not JavaScript string units, so symbols like Þ and Ŋ always count as one letter.
+
+### Plaintext alphabet
+
+- The workspace has a **plaintext alphabet** setting, A–Z by default. The user can add letters such as Þ and Ŋ.
+- A solution box accepts any single letter, typed or pasted, including ones outside A–Z.
+- The **on-screen keyboard** shows the whole plaintext alphabet. It's the main way to enter letters like Þ that a normal keyboard lacks, not just a touch-screen aid.
+- In Part 2, selecting a dictionary sets the alphabet from that dictionary's letters.
+
+### Linked fill
+
+- The app keeps a single **key**: a mapping from ciphertext letter to plaintext letter.
+- Entering a letter in any solution box sets `key[cipherLetter] = letter`, and every box over that ciphertext letter shows it.
+- Deleting the letter in a box removes that ciphertext letter from the key, which clears all of its boxes.
+- Entering a different letter in a filled box replaces the mapping everywhere.
+- The screen is always drawn from the key, so the boxes can never disagree.
+
+### Already-used letters: allow and highlight
+
+In a simple substitution, two ciphertext letters can't share a plaintext letter. Unlike the reference, this tool **allows** it:
+
+- A plaintext letter that's already assigned to another ciphertext letter can still be entered.
+- Every box of every ciphertext letter mapped to that plaintext letter gets a **conflict highlight**, distinct from the focus and same-letter highlights.
+- The highlight clears as soon as only one ciphertext letter is mapped to that plaintext letter again.
+- The key panel and on-screen keyboard mark conflicting letters too, not just used ones.
+
+This lets the user try out a guess without first undoing an earlier one. Blocking or moving the letter could be added later as a setting.
+
+### Navigation and focus
+
+- Clicking a box focuses it.
+- After a letter is entered, focus moves to the next empty box.
+- Arrow keys and Tab/Shift+Tab move between boxes. Backspace on an empty box moves back.
+- The focused box and every box sharing its ciphertext letter are highlighted.
+
+### Supporting panels
+
+- **Key panel**: a table of the current mapping, editable directly, listing unused plaintext letters.
+- **On-screen keyboard** with the full plaintext alphabet, marking used and conflicting letters (still clickable).
+- **Alphabet setting** for adding letters like Þ and Ŋ.
+- **Reset** (clear the key, keep the ciphertext) and **undo/redo**.
+- **Autosave** of the ciphertext and key, restored on reload.
+
+## Part 2: dictionaries and word matching
+
+### Word-frequency lists
+
+- **Source:** frequency lists such as [IlyaSemenov/wikipedia-word-frequency](https://github.com/IlyaSemenov/wikipedia-word-frequency) (MIT license, counts from Wikipedia), already used in the WordSearch project. Format: one `word count` pair per line, most frequent first.
+- **Size:** the full English list (`enwiki-2023-04-13.txt`) has 2.77M words and is 35 MB, mostly rare junk. Measured cutoffs:
+
+  | Keep words with count ≥ | Words | Size | Gzipped |
+  |---|---|---|---|
+  | 50 | 481k | 6.1 MB | 2.7 MB |
+  | 100 | 295k | 3.9 MB | — |
+  | 1,000 | 64k | 0.9 MB | — |
+
+- **Build script:** `scripts/build-wordlist.mjs` reads a source list, drops words below a cutoff and words with characters outside the language's alphabet, and writes a trimmed list into `public/dictionaries/`, plus a `manifest.json` listing the available lists. Only these trimmed lists are committed, never the 324 MB source repo.
+- **Proposed default:** English, count ≥ 50. Credit the source in the README and on the site.
+
+### Loading and caching
+
+- Lists load on demand, the first time they're needed, and the workspace works without one.
+- Parsing and indexing run in a **Web Worker**, so the page doesn't freeze.
+- Loaded and generated dictionaries are saved in the browser's IndexedDB (via Dexie), so each list is downloaded once and later visits are instant.
+
+### Substitution rule sets (thorn, eng, …)
+
+- A **rule set** is an ordered list of string replacements applied to every word of a base list, for example `th → þ` and `ng → ŋ`.
+- A **dictionary** is a base list plus an optional rule set. "English with thorn" = English list + `th → þ`.
+- Variants are generated in the browser rather than shipped as extra files. Rewriting 481k words should take around a second or less in the worker (estimate, not yet measured). Words that become identical after replacement have their counts added together.
+- The plaintext alphabet of the result is the set of letters its words use. Selecting the thorn dictionary sets the workspace alphabet to include Þ.
+- Note: a plain `th → þ` also rewrites words like "lighthouse", where t and h are separate sounds. Rules may need exceptions (see open questions).
+- A **dictionary manager** page creates, names, edits and deletes rule sets, picks the active dictionary, and downloads a generated list as a file. Arbitrary new substitutions don't need any code changes.
+
+### Live word-match counts
+
+- **Index:** each dictionary word is grouped by its letter **pattern**, the order in which new letters appear: `HELLO` → `ABCCD`, `THAT` → `ABCA`. A cipher word can only be a word with the same pattern, because a substitution keeps letter repeats.
+- **Filtering:** a candidate fits the current key when:
+  1. every solved position has the same letter as the guess, and
+  2. no unsolved position uses a plaintext letter the key already assigns to a different ciphertext letter.
+- **Display:** each cipher word gets a badge with its number of matching words, updated on every guess. Clicking or hovering the word shows the matches, most frequent first. A word with 0 matches is flagged, since it points to a wrong guess (or a word missing from the dictionary).
+- **Conflicts give 0 matches:** if two ciphertext letters in one word map to the same plaintext letter, no dictionary word can fit, so the word always shows 0. That's expected; the conflict highlight already explains it, and the 0 badge should show it's caused by the conflict.
+- **Cost:** in the count ≥ 50 English list, the largest pattern groups are `ABCDE` (32,632 words) and `ABCDEF` (32,060). Python grouped all 481k words by pattern in under 2 seconds (measured). After each guess, only cipher words containing the changed ciphertext letter are refiltered, which should take a few milliseconds each (estimate).
+- Later, clicking a match could apply it as a guess for that word.
+
+### More analysis tools
+
+- **Frequency analysis:** count each ciphertext letter, with bigrams and doubled letters, compared with the selected dictionary's letter frequencies.
+- **Export/import** of a puzzle and its key as JSON, and copying out the plaintext.
+- **Puzzle tools:** build a key from a keyword, and encrypt a plaintext to make practice puzzles.
+
+Automatic solvers are out of scope for now.
+
+## Technical approach
+
+- **Hosting:** GitHub Pages from a public repo. A GitHub Actions workflow (GitHub's standard Pages workflow) builds the site and publishes it on every push to `main`, free for public repos. Vite's `base` is set to `/substitution-cypher-tools/` for the Pages URL. Hosting only serves the static files, so the ciphertext still never leaves the browser.
+- **Stack**, mirroring diceroller's frontend:
+  - React, Vite, TypeScript.
+  - Zustand for the shared state (ciphertext, key, active dictionary, undo history).
+  - Dexie (IndexedDB) for saved puzzles and cached dictionaries.
+  - Tailwind CSS, plus Radix UI for popovers, tooltips and dialogs.
+- **Pure core:** the cipher, pattern, matching, frequency and substitution logic lives in `src/core/` as plain TypeScript with no React, so it can be tested on its own and would survive a change of UI framework.
+- **Tests:** Vitest for `src/core/`.
+- **Local development:** `npm run dev` (Vite dev server), `npm test`, `npm run build`.
+
+### Proposed layout
+
+```
+substitution-cypher-tools/
+├── .github/workflows/deploy.yml   # build + publish to GitHub Pages
+├── index.html
+├── package.json
+├── vite.config.ts
+├── tsconfig.json
+├── public/
+│   └── dictionaries/              # trimmed word lists + manifest.json
+├── scripts/
+│   └── build-wordlist.mjs         # trims source frequency lists
+├── src/
+│   ├── main.tsx
+│   ├── App.tsx
+│   ├── core/                      # pure TypeScript, no React
+│   │   ├── cipher.ts              # parse text, key edits, conflicts
+│   │   ├── patterns.ts            # letter patterns, index, matching
+│   │   ├── substitutions.ts       # rule sets, generating variants
+│   │   └── frequency.ts
+│   ├── workers/
+│   │   └── dictionary.worker.ts   # load, transform, index lists
+│   ├── state/
+│   │   └── store.ts               # Zustand store
+│   ├── db/
+│   │   └── db.ts                  # Dexie schema
+│   └── components/                # Workspace, Cell, KeyPanel, Keyboard,
+│                                  # WordMatches, DictionaryManager, ...
+├── tests/                         # Vitest specs for src/core
+├── PLAN.md
+└── README.md
+```
+
+## Milestones
+
+**Part 1: initial site**
+
+1. **Skeleton:** Vite + React + TypeScript, Tailwind, Vitest, README. Create the public GitHub repo, add the Pages workflow, and turn Pages on, so every later milestone goes live as soon as it's pushed.
+2. **Parse and render:** ciphertext input → cells with boxes and ciphertext letters, wrapping between words.
+3. **Linked fill:** the key in the store, entering and clearing letters, every matching box updating.
+4. **Navigation:** auto-advance, arrow keys, Backspace, focus and same-letter highlighting.
+5. **Conflicts:** detect plaintext letters mapped from more than one ciphertext letter, and highlight them.
+6. **Panels:** plaintext alphabet setting, key panel, on-screen keyboard, reset, undo/redo, autosave.
+
+**Part 2: dictionaries**
+
+7. **Word lists:** the build script, the trimmed English list, loading in the worker, caching in IndexedDB.
+8. **Word matching:** pattern index, per-word match counts, match list on hover or click.
+9. **Substitutions:** rule sets, generated variants (English with Þ, with Ŋ), the dictionary manager, setting the workspace alphabet from the selected dictionary.
+10. **Analysis and polish:** frequency analysis, export/import, puzzle tools, mobile layout, accessibility.
+
+## Open questions
+
+- **Ciphertext symbols:** should digits or symbols in the ciphertext ever be treated as cipher letters, or only letters?
+- **Apostrophes and hyphens:** is `don't` one word for matching, and should word lists keep such words?
+- **Frequency cutoff:** is count ≥ 50 the right default, or should the user be able to pick a smaller, faster list?
+- **Substitution exceptions:** do your thorn ciphers replace every "th" (including "lighthouse"), or do rules need exceptions or word-boundary options?
+- **Other base languages:** the source repo also has German, French, Swedish and others. Should any of them ship in the first dictionary release?
