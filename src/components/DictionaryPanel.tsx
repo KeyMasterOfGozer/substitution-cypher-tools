@@ -70,7 +70,10 @@ async function download(choice: DictionaryChoice) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${choice.id}.txt`;
+  const slug = choice.variant
+    ? choice.name.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+    : '';
+  link.download = `${slug || choice.id}.txt`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

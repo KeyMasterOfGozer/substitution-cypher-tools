@@ -15,7 +15,7 @@ import {
   type DictionaryInfo,
   type WordList,
 } from '../core/wordlist.ts';
-import type { BaseSource, DictionarySpec, FromWorker, ToWorker } from '../dictionary/protocol.ts';
+import type { BaseSource, DictionarySpec, FromWorker, LoadPhase, ToWorker } from '../dictionary/protocol.ts';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -29,8 +29,15 @@ interface LoadedBase {
   cached: boolean;
 }
 
+/** A base list read (or being read), and the requests waiting to hear its progress. */
+interface BaseEntry {
+  promise: Promise<LoadedBase>;
+  settled: boolean;
+  watchers: Set<number>;
+}
+
 /** Parsed base lists by id@version, kept so rule edits never re-read them. */
-const bases = new Map<string, Promise<LoadedBase>>();
+const bases = new Map<string, BaseEntry>();
 const MAX_BASES = 2;
 
 async function readCache(info: DictionaryInfo): Promise<string | null> {
@@ -51,7 +58,9 @@ async function writeCache(info: DictionaryInfo, text: string): Promise<boolean> 
   }
 }
 
-async function download(requestId: number, info: DictionaryInfo, url: string): Promise<string> {
+type Report = (phase: LoadPhase, loaded?: number, total?: number) => void;
+
+async function download(report: Report, info: DictionaryInfo, url: string): Promise<string> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`Download failed: ${response.status} ${response.statusText}`);
   if (!response.body) return response.text();
@@ -69,40 +78,52 @@ async function download(requestId: number, info: DictionaryInfo, url: string): P
     const now = performance.now();
     if (now - lastReport > 100) {
       lastReport = now;
-      post({ type: 'progress', requestId, phase: 'download', loaded: loadedChars, total: info.bytes });
+      report('download', loadedChars, info.bytes);
     }
   }
   return chunks.join('');
 }
 
-async function readBase(requestId: number, { info, url }: BaseSource): Promise<LoadedBase> {
-  post({ type: 'progress', requestId, phase: 'cache' });
+async function readBase(report: Report, { info, url }: BaseSource): Promise<LoadedBase> {
+  report('cache');
   let text = await readCache(info);
   const fromCache = text !== null;
   if (text === null) {
-    post({ type: 'progress', requestId, phase: 'download', loaded: 0, total: info.bytes });
-    text = await download(requestId, info, url);
+    report('download', 0, info.bytes);
+    text = await download(report, info, url);
   }
-  post({ type: 'progress', requestId, phase: 'parse' });
+  report('parse');
   const list = parseWordList(text);
   if (list.words.length === 0) throw new Error('The word list is empty or unreadable');
   const cached = fromCache || (await writeCache(info, text));
   return { list, fromCache, cached };
 }
 
-/** The parsed base list, from memory, the cache or the network. Concurrent requests share one read. */
+/**
+ * The parsed base list, from memory, the cache or the network. A request
+ * that arrives while the list is still being read joins that read and gets
+ * its progress too.
+ */
 async function getBase(requestId: number, source: BaseSource): Promise<LoadedBase> {
   const id = `${source.info.id}@${source.info.version}`;
   const existing = bases.get(id);
+  if (existing?.settled) return { ...(await existing.promise), fromCache: true, cached: true };
   if (existing) {
-    const base = await existing;
-    return { ...base, fromCache: true, cached: true };
+    existing.watchers.add(requestId);
+    return existing.promise;
   }
-  const promise = readBase(requestId, source);
-  bases.set(id, promise);
-  promise.catch(() => bases.delete(id));
+  const watchers = new Set([requestId]);
+  const report: Report = (phase, loaded, total) => {
+    for (const watcher of watchers) post({ type: 'progress', requestId: watcher, phase, loaded, total });
+  };
+  const entry: BaseEntry = { promise: readBase(report, source), settled: false, watchers };
+  bases.set(id, entry);
+  entry.promise.then(
+    () => (entry.settled = true),
+    () => bases.delete(id),
+  );
   while (bases.size > MAX_BASES) bases.delete(bases.keys().next().value!);
-  return promise;
+  return entry.promise;
 }
 
 function applyRulesTo(requestId: number, list: WordList, rules: Rule[]) {

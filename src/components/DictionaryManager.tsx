@@ -328,7 +328,9 @@ export function DictionaryManager() {
                   type="button"
                   className={BUTTON}
                   onClick={() => {
-                    if (window.confirm(`Delete “${v.name}”?`)) deleteVariant(v.id);
+                    if (!window.confirm(`Delete “${v.name}”?`)) return;
+                    if (editing?.id === v.id) setEditing(null);
+                    deleteVariant(v.id);
                   }}
                 >
                   Delete
