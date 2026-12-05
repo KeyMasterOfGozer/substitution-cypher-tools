@@ -1,12 +1,13 @@
-import { useMemo, useState } from 'react';
-import { parseCiphertext } from './core/cipher.ts';
+import { useState } from 'react';
+import { usePuzzle } from './state/store.ts';
 import { CiphertextInput } from './components/CiphertextInput.tsx';
 import { Workspace } from './components/Workspace.tsx';
 
 export default function App() {
   const [draft, setDraft] = useState('');
-  const [cipherText, setCipherText] = useState('');
-  const parsed = useMemo(() => parseCiphertext(cipherText), [cipherText]);
+  const parsed = usePuzzle((s) => s.parsed);
+  const loadCipherText = usePuzzle((s) => s.loadCipherText);
+  const guessedCount = usePuzzle((s) => parsed.cipherLetters.filter((c) => c in s.key).length);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -19,7 +20,7 @@ export default function App() {
           </p>
         </header>
 
-        <CiphertextInput value={draft} onChange={setDraft} onBuild={() => setCipherText(draft)} />
+        <CiphertextInput value={draft} onChange={setDraft} onBuild={() => loadCipherText(draft)} />
 
         <section aria-label="Cipher workspace" className="space-y-3">
           {parsed.lines.length === 0 ? (
@@ -29,7 +30,8 @@ export default function App() {
           ) : (
             <>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {parsed.letterCount} letters, {parsed.cipherLetters.length} different cipher letters
+                {parsed.letterCount} letters, {parsed.cipherLetters.length} different cipher letters, {guessedCount}{' '}
+                guessed
               </p>
               <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50">
                 <Workspace parsed={parsed} />

@@ -1,4 +1,6 @@
-import type { Cell, ParsedCiphertext, Word } from '../core/cipher.ts';
+import type { Cell, LetterCell, ParsedCiphertext, Word } from '../core/cipher.ts';
+import { readTypedLetter } from '../core/key.ts';
+import { usePuzzle } from '../state/store.ts';
 
 /**
  * Shared sizing so letter cells and punctuation cells line up:
@@ -17,16 +19,45 @@ function CellView({ cell }: { cell: Cell }) {
     );
   }
 
+  return <LetterCellView cell={cell} />;
+}
+
+function LetterCellView({ cell }: { cell: LetterCell }) {
+  // Each box subscribes only to its own cipher letter's guess, so a guess
+  // re-renders just the boxes that share that letter.
+  const guess = usePuzzle((s) => s.key[cell.cipher] ?? '');
+  const setGuess = usePuzzle((s) => s.setGuess);
+  const clearGuess = usePuzzle((s) => s.clearGuess);
+
   return (
     <span className="flex flex-col items-center">
       <input
         type="text"
-        readOnly
-        value=""
-        maxLength={1}
+        value={guess}
+        onChange={(e) => {
+          const letter = readTypedLetter(guess, e.target.value);
+          if (letter === null) return; // not a letter: keep the old value
+          if (letter === '') clearGuess(cell.cipher);
+          else setGuess(cell.cipher, letter);
+          // Keep the letter selected so the next keystroke replaces it.
+          const input = e.target;
+          requestAnimationFrame(() => input.select());
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Backspace' || e.key === 'Delete') {
+            e.preventDefault();
+            clearGuess(cell.cipher);
+          }
+        }}
+        onFocus={(e) => e.target.select()}
+        onClick={(e) => e.currentTarget.select()}
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="characters"
+        spellCheck={false}
         aria-label={`Solution for cipher letter ${cell.cipher}, letter ${cell.letterIndex + 1}`}
         data-letter-index={cell.letterIndex}
-        className={`${BOX} rounded border border-slate-300 bg-white text-center font-mono text-lg font-semibold uppercase focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/40 dark:border-slate-600 dark:bg-slate-900`}
+        className={`${BOX} rounded border border-slate-300 bg-white text-center font-mono text-lg font-semibold uppercase text-teal-700 caret-transparent focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/40 dark:border-slate-600 dark:bg-slate-900 dark:text-teal-300`}
       />
       <span className={`${LETTER_ROW} font-mono text-slate-600 dark:text-slate-400`}>{cell.cipher}</span>
     </span>
