@@ -29,10 +29,13 @@ export default function App() {
             </p>
           ) : (
             <>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {parsed.letterCount} letters, {parsed.cipherLetters.length} different cipher letters, {guessedCount}{' '}
-                guessed
-              </p>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                <p>
+                  {parsed.letterCount} letters, {parsed.cipherLetters.length} different cipher letters, {guessedCount}{' '}
+                  guessed
+                </p>
+                <p>Type a letter to guess · arrow keys move · Backspace clears</p>
+              </div>
               <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50">
                 <Workspace parsed={parsed} />
               </div>

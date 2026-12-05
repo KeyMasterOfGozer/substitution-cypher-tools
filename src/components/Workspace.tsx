@@ -1,5 +1,6 @@
 import type { Cell, LetterCell, ParsedCiphertext, Word } from '../core/cipher.ts';
 import { readTypedLetter } from '../core/key.ts';
+import { nextEmptyIndex, stepIndex } from '../core/navigation.ts';
 import { usePuzzle } from '../state/store.ts';
 
 /**
@@ -8,6 +9,45 @@ import { usePuzzle } from '../state/store.ts';
  */
 const BOX = 'h-10 w-8 sm:h-11 sm:w-9';
 const LETTER_ROW = 'h-6 leading-6';
+
+const BOX_SELECTOR = 'input[data-letter-index]';
+
+function boxAt(index: number): HTMLInputElement | null {
+  return document.querySelector<HTMLInputElement>(`input[data-letter-index="${index}"]`);
+}
+
+function focusBox(index: number | null) {
+  if (index !== null) boxAt(index)?.focus();
+}
+
+/**
+ * Finds the box visually above (dir = -1) or below (dir = 1) `from`: the
+ * nearest row of boxes in that direction, then the box closest horizontally.
+ */
+function verticalNeighbor(from: HTMLElement, dir: 1 | -1): HTMLInputElement | null {
+  const rect = from.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const boxes = Array.from(document.querySelectorAll<HTMLInputElement>(BOX_SELECTOR)).map((el) => {
+    const r = el.getBoundingClientRect();
+    return { el, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+
+  let rowY: number | null = null;
+  for (const b of boxes) {
+    const distance = (b.y - cy) * dir;
+    if (distance > rect.height / 2 && (rowY === null || distance < (rowY - cy) * dir)) rowY = b.y;
+  }
+  if (rowY === null) return null;
+
+  let best: { el: HTMLInputElement; dx: number } | null = null;
+  for (const b of boxes) {
+    if (Math.abs(b.y - rowY) > rect.height / 2) continue;
+    const dx = Math.abs(b.x - cx);
+    if (best === null || dx < best.dx) best = { el: b.el, dx };
+  }
+  return best?.el ?? null;
+}
 
 function CellView({ cell }: { cell: Cell }) {
   if (cell.kind === 'other') {
@@ -18,16 +58,20 @@ function CellView({ cell }: { cell: Cell }) {
       </span>
     );
   }
-
   return <LetterCellView cell={cell} />;
 }
 
 function LetterCellView({ cell }: { cell: LetterCell }) {
-  // Each box subscribes only to its own cipher letter's guess, so a guess
+  // Each box subscribes only to its own cipher letter's state, so a change
   // re-renders just the boxes that share that letter.
   const guess = usePuzzle((s) => s.key[cell.cipher] ?? '');
+  const sameAsFocused = usePuzzle((s) => s.focusedCipher === cell.cipher);
   const setGuess = usePuzzle((s) => s.setGuess);
   const clearGuess = usePuzzle((s) => s.clearGuess);
+  const setFocusedCipher = usePuzzle((s) => s.setFocusedCipher);
+
+  const index = cell.letterIndex;
+  const moveBy = (delta: number) => focusBox(stepIndex(usePuzzle.getState().parsed.letterCount, index, delta));
 
   return (
     <span className="flex flex-col items-center">
@@ -37,29 +81,92 @@ function LetterCellView({ cell }: { cell: LetterCell }) {
         onChange={(e) => {
           const letter = readTypedLetter(guess, e.target.value);
           if (letter === null) return; // not a letter: keep the old value
-          if (letter === '') clearGuess(cell.cipher);
-          else setGuess(cell.cipher, letter);
-          // Keep the letter selected so the next keystroke replaces it.
-          const input = e.target;
-          requestAnimationFrame(() => input.select());
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Backspace' || e.key === 'Delete') {
-            e.preventDefault();
+          if (letter === '') {
             clearGuess(cell.cipher);
+            return;
+          }
+          setGuess(cell.cipher, letter);
+          const { parsed, key } = usePuzzle.getState();
+          const next = nextEmptyIndex(parsed.letterCiphers, key, index);
+          if (next !== null) {
+            focusBox(next);
+          } else {
+            // Everything is guessed: stay here, letter selected for replacing.
+            const input = e.target;
+            requestAnimationFrame(() => input.select());
           }
         }}
-        onFocus={(e) => e.target.select()}
+        onKeyDown={(e) => {
+          switch (e.key) {
+            case 'Backspace':
+              e.preventDefault();
+              if (guess) clearGuess(cell.cipher);
+              else moveBy(-1);
+              break;
+            case 'Delete':
+              e.preventDefault();
+              clearGuess(cell.cipher);
+              break;
+            case 'ArrowLeft':
+              e.preventDefault();
+              moveBy(-1);
+              break;
+            case 'ArrowRight':
+            case ' ':
+              e.preventDefault();
+              moveBy(1);
+              break;
+            case 'ArrowUp':
+            case 'ArrowDown': {
+              e.preventDefault();
+              verticalNeighbor(e.currentTarget, e.key === 'ArrowUp' ? -1 : 1)?.focus();
+              break;
+            }
+            case 'Home':
+              e.preventDefault();
+              focusBox(0);
+              break;
+            case 'End':
+              e.preventDefault();
+              focusBox(usePuzzle.getState().parsed.letterCount - 1);
+              break;
+          }
+        }}
+        onFocus={(e) => {
+          setFocusedCipher(cell.cipher);
+          e.target.select();
+        }}
+        onBlur={(e) => {
+          // Moving to another box sets its own letter; only clear when leaving the workspace.
+          if (!(e.relatedTarget instanceof HTMLElement && e.relatedTarget.matches(BOX_SELECTOR))) {
+            setFocusedCipher(null);
+          }
+        }}
         onClick={(e) => e.currentTarget.select()}
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="characters"
         spellCheck={false}
-        aria-label={`Solution for cipher letter ${cell.cipher}, letter ${cell.letterIndex + 1}`}
-        data-letter-index={cell.letterIndex}
-        className={`${BOX} rounded border border-slate-300 bg-white text-center font-mono text-lg font-semibold uppercase text-teal-700 caret-transparent focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/40 dark:border-slate-600 dark:bg-slate-900 dark:text-teal-300`}
+        aria-label={`Solution for cipher letter ${cell.cipher}, letter ${index + 1}`}
+        data-letter-index={index}
+        className={[
+          BOX,
+          'rounded border text-center font-mono text-lg font-semibold uppercase caret-transparent',
+          'text-teal-700 dark:text-teal-300',
+          'focus:border-teal-600 focus:bg-teal-100 focus:outline-none focus:ring-2 focus:ring-teal-600/50',
+          'dark:focus:border-teal-400 dark:focus:bg-teal-900/70',
+          sameAsFocused
+            ? 'border-teal-400 bg-teal-50 dark:border-teal-600 dark:bg-teal-950'
+            : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900',
+        ].join(' ')}
       />
-      <span className={`${LETTER_ROW} font-mono text-slate-600 dark:text-slate-400`}>{cell.cipher}</span>
+      <span
+        className={`${LETTER_ROW} font-mono ${
+          sameAsFocused ? 'font-bold text-teal-700 dark:text-teal-300' : 'text-slate-600 dark:text-slate-400'
+        }`}
+      >
+        {cell.cipher}
+      </span>
     </span>
   );
 }

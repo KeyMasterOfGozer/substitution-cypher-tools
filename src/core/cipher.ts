@@ -58,6 +58,8 @@ export interface ParsedCiphertext {
   letterCount: number;
   /** Distinct ciphertext letters, in order of first appearance. */
   cipherLetters: string[];
+  /** The ciphertext letter of every letter cell, indexed by `letterIndex`. */
+  letterCiphers: string[];
 }
 
 /**
@@ -76,6 +78,7 @@ export function parseCiphertext(text: string): ParsedCiphertext {
   const lines: Line[] = [];
   const seen = new Set<string>();
   const cipherLetters: string[] = [];
+  const letterCiphers: string[] = [];
   let letterIndex = 0;
 
   for (const rawLine of rawLines) {
@@ -89,6 +92,7 @@ export function parseCiphertext(text: string): ParsedCiphertext {
       } else if (isLetter(symbol)) {
         const cipher = normalizeLetter(symbol);
         cells.push({ kind: 'letter', cipher, letterIndex: letterIndex++ });
+        letterCiphers.push(cipher);
         if (!seen.has(cipher)) {
           seen.add(cipher);
           cipherLetters.push(cipher);
@@ -101,5 +105,5 @@ export function parseCiphertext(text: string): ParsedCiphertext {
     lines.push({ words });
   }
 
-  return { lines, letterCount: letterIndex, cipherLetters };
+  return { lines, letterCount: letterIndex, cipherLetters, letterCiphers };
 }

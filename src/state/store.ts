@@ -8,6 +8,8 @@ interface PuzzleState {
   parsed: ParsedCiphertext;
   /** Guessed plaintext letter for each ciphertext letter. */
   key: Key;
+  /** Cipher letter of the focused solution box, for highlighting; null when none is focused. */
+  focusedCipher: string | null;
 
   /**
    * Builds the workspace from a ciphertext. A different text starts with an
@@ -16,12 +18,14 @@ interface PuzzleState {
   loadCipherText: (text: string) => void;
   setGuess: (cipher: string, plain: string) => void;
   clearGuess: (cipher: string) => void;
+  setFocusedCipher: (cipher: string | null) => void;
 }
 
 export const usePuzzle = create<PuzzleState>()((set) => ({
   cipherText: '',
   parsed: parseCiphertext(''),
   key: EMPTY_KEY,
+  focusedCipher: null,
 
   loadCipherText: (text) =>
     set((state) =>
@@ -29,4 +33,5 @@ export const usePuzzle = create<PuzzleState>()((set) => ({
     ),
   setGuess: (cipher, plain) => set((state) => ({ key: setGuess(state.key, cipher, plain) })),
   clearGuess: (cipher) => set((state) => ({ key: clearGuess(state.key, cipher) })),
+  setFocusedCipher: (cipher) => set({ focusedCipher: cipher }),
 }));

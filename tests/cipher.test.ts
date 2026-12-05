@@ -78,3 +78,9 @@ describe('parseCiphertext', () => {
     expect(parseCiphertext('  \n \n').lines).toEqual([]);
   });
 });
+
+describe('parseCiphertext letterCiphers', () => {
+  it('lists the cipher letter of every box in order', () => {
+    expect(parseCiphertext('ab, a\nc').letterCiphers).toEqual(['A', 'B', 'A', 'C']);
+  });
+});
