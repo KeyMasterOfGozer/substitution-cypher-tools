@@ -92,7 +92,8 @@ This lets the user try out a guess without first undoing an earlier one. Blockin
 - **On-screen keyboard** with the full plaintext alphabet, marking used and conflicting letters (still clickable).
 - **Alphabet setting** for adding letters like Þ and Ŋ.
 - **Reset** (clear the key, keep the ciphertext) and **undo/redo**.
-- **Autosave** of the ciphertext and key, restored on reload.
+- **Autosave** of the ciphertext, key and alphabet to the browser's `localStorage` (under a project-specific name), restored on reload. Undo history isn't saved.
+- **Rebuilding an edited ciphertext** keeps the guesses for cipher letters that are still in the text, so fixing a typo loses nothing. For a new puzzle, **Reset guesses** clears them (one undoable step).
 
 ## Part 2: dictionaries and word matching
 
@@ -150,7 +151,7 @@ Automatic solvers are out of scope for now.
 - **Stack**, mirroring diceroller's frontend:
   - React, Vite, TypeScript.
   - Zustand for the shared state (ciphertext, key, active dictionary, undo history).
-  - Dexie (IndexedDB) for saved puzzles and cached dictionaries.
+  - `localStorage` (via Zustand's persist middleware) for autosaving the current puzzle; Dexie (IndexedDB) for cached dictionaries and, later, saved puzzles.
   - Tailwind CSS, plus Radix UI for popovers, tooltips and dialogs.
 - **Pure core:** the cipher, pattern, matching, frequency and substitution logic lives in `src/core/` as plain TypeScript with no React, so it can be tested on its own and would survive a change of UI framework.
 - **Tests:** Vitest for `src/core/`.
@@ -192,7 +193,7 @@ substitution-cypher-tools/
 
 ## Milestones
 
-**Part 1: initial site**
+**Part 1: initial site** (done)
 
 1. **Skeleton:** Vite + React + TypeScript, Tailwind, Vitest, README. Create the public GitHub repo, add the Pages workflow, and turn Pages on, so every later milestone goes live as soon as it's pushed.
 2. **Parse and render:** ciphertext input → cells with boxes and ciphertext letters, wrapping between words.

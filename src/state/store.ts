@@ -1,60 +1,175 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { DEFAULT_ALPHABET, addLetters, removeLetter } from '../core/alphabet.ts';
 import { parseCiphertext, type ParsedCiphertext } from '../core/cipher.ts';
+import { EMPTY_HISTORY, record, redo, undo, type History } from '../core/history.ts';
 import {
   EMPTY_KEY,
   clearGuess,
   conflictedCiphers,
   findConflicts,
+  keepGuessesFor,
   setGuess,
   type Conflict,
   type Key,
 } from '../core/key.ts';
 
-interface PuzzleState {
-  /** The ciphertext the workspace was built from. */
+/** What undo/redo restores: the text and the guesses always travel together. */
+interface Snapshot {
   cipherText: string;
-  parsed: ParsedCiphertext;
-  /** Guessed plaintext letter for each ciphertext letter. */
   key: Key;
+}
+
+interface PuzzleState extends Snapshot {
+  parsed: ParsedCiphertext;
+  /** Plaintext letters guesses are made from (A–Z plus any extras). */
+  alphabet: readonly string[];
   /** Plaintext letters guessed for more than one cipher letter (derived from `key`). */
   conflicts: Conflict[];
   /** Cipher letters involved in any conflict (derived from `key`). */
   conflicted: ReadonlySet<string>;
-  /** Cipher letter of the focused solution box, for highlighting; null when none is focused. */
-  focusedCipher: string | null;
+  /** `letterIndex` of the solution box that has focus (or last had it); null when none. */
+  focusedIndex: number | null;
+  history: History<Snapshot>;
 
   /**
-   * Builds the workspace from a ciphertext. A different text starts with an
-   * empty key; rebuilding the same text keeps the guesses.
+   * Builds the workspace from a ciphertext. Guesses for cipher letters that
+   * are still in the new text are kept (so fixing a typo loses nothing);
+   * use `resetKey` to start a new puzzle clean. Undoable.
    */
   loadCipherText: (text: string) => void;
+  /** Guesses `plain` for `cipher`; a letter not yet in the alphabet is added to it. Undoable. */
   setGuess: (cipher: string, plain: string) => void;
   clearGuess: (cipher: string) => void;
-  setFocusedCipher: (cipher: string | null) => void;
+  /** Clears every guess. Undoable. */
+  resetKey: () => void;
+  undo: () => void;
+  redo: () => void;
+  setFocusedIndex: (index: number | null) => void;
+  addToAlphabet: (letters: string) => void;
+  removeFromAlphabet: (letter: string) => void;
+  resetAlphabet: () => void;
 }
 
-/** State that changes together with the key. Returns nothing new if the key didn't change. */
-function withKey(state: PuzzleState, key: Key): Partial<PuzzleState> {
-  if (key === state.key) return {};
+/** Everything derived from the text and key. */
+function derive(cipherText: string, key: Key, previous?: PuzzleState) {
+  const parsed = previous && previous.cipherText === cipherText ? previous.parsed : parseCiphertext(cipherText);
   const conflicts = findConflicts(key);
-  return { key, conflicts, conflicted: conflictedCiphers(conflicts) };
+  return { cipherText, key, parsed, conflicts, conflicted: conflictedCiphers(conflicts) };
 }
 
-export const usePuzzle = create<PuzzleState>()((set) => ({
-  cipherText: '',
-  parsed: parseCiphertext(''),
-  key: EMPTY_KEY,
-  conflicts: [],
-  conflicted: new Set(),
-  focusedCipher: null,
+/**
+ * Moves to a new text/key, recording the current one for undo.
+ * Returns no change when nothing changed.
+ */
+function commit(state: PuzzleState, cipherText: string, key: Key): Partial<PuzzleState> {
+  if (cipherText === state.cipherText && key === state.key) return {};
+  const textChanged = cipherText !== state.cipherText;
+  return {
+    ...derive(cipherText, key, state),
+    history: record(state.history, { cipherText: state.cipherText, key: state.key }),
+    ...(textChanged ? { focusedIndex: null } : {}),
+  };
+}
 
-  loadCipherText: (text) =>
-    set((state) =>
-      text === state.cipherText
-        ? {}
-        : { cipherText: text, parsed: parseCiphertext(text), ...withKey(state, EMPTY_KEY) },
-    ),
-  setGuess: (cipher, plain) => set((state) => withKey(state, setGuess(state.key, cipher, plain))),
-  clearGuess: (cipher) => set((state) => withKey(state, clearGuess(state.key, cipher))),
-  setFocusedCipher: (cipher) => set({ focusedCipher: cipher }),
-}));
+/** Restores a snapshot from undo/redo. */
+function restore(state: PuzzleState, snapshot: Snapshot, history: History<Snapshot>): Partial<PuzzleState> {
+  return {
+    ...derive(snapshot.cipherText, snapshot.key, state),
+    history,
+    ...(snapshot.cipherText !== state.cipherText ? { focusedIndex: null } : {}),
+  };
+}
+
+/** The part of the state saved in the browser. */
+interface Saved {
+  cipherText: string;
+  key: Key;
+  alphabet: readonly string[];
+}
+
+/** Reads saved state defensively: anything malformed is ignored. */
+function readSaved(value: unknown): Partial<Saved> {
+  if (typeof value !== 'object' || value === null) return {};
+  const v = value as Record<string, unknown>;
+  const saved: Partial<Saved> = {};
+  if (typeof v.cipherText === 'string') saved.cipherText = v.cipherText;
+  if (typeof v.key === 'object' && v.key !== null && !Array.isArray(v.key)) {
+    saved.key = Object.fromEntries(
+      Object.entries(v.key as Record<string, unknown>).filter(
+        (e): e is [string, string] => typeof e[1] === 'string' && e[1].length > 0,
+      ),
+    );
+  }
+  if (Array.isArray(v.alphabet) && v.alphabet.every((l) => typeof l === 'string')) {
+    saved.alphabet = v.alphabet as string[];
+  }
+  return saved;
+}
+
+export const usePuzzle = create<PuzzleState>()(
+  persist(
+    (set) => ({
+      ...derive('', EMPTY_KEY),
+      alphabet: DEFAULT_ALPHABET,
+      focusedIndex: null,
+      history: EMPTY_HISTORY,
+
+      loadCipherText: (text) =>
+        set((state) => {
+          if (text === state.cipherText) return {};
+          const parsed = parseCiphertext(text);
+          return commit(state, text, keepGuessesFor(state.key, parsed.cipherLetters));
+        }),
+      setGuess: (cipher, plain) =>
+        set((state) => {
+          const key = setGuess(state.key, cipher, plain);
+          const guessed = key[cipher];
+          return {
+            ...commit(state, state.cipherText, key),
+            ...(guessed ? { alphabet: addLetters(state.alphabet, guessed) } : {}),
+          };
+        }),
+      clearGuess: (cipher) => set((state) => commit(state, state.cipherText, clearGuess(state.key, cipher))),
+      resetKey: () =>
+        set((state) => (Object.keys(state.key).length === 0 ? {} : commit(state, state.cipherText, EMPTY_KEY))),
+      undo: () =>
+        set((state) => {
+          const step = undo(state.history, { cipherText: state.cipherText, key: state.key });
+          return step ? restore(state, step.state, step.history) : {};
+        }),
+      redo: () =>
+        set((state) => {
+          const step = redo(state.history, { cipherText: state.cipherText, key: state.key });
+          return step ? restore(state, step.state, step.history) : {};
+        }),
+      setFocusedIndex: (index) => set({ focusedIndex: index }),
+      addToAlphabet: (letters) => set((state) => ({ alphabet: addLetters(state.alphabet, letters) })),
+      removeFromAlphabet: (letter) => set((state) => ({ alphabet: removeLetter(state.alphabet, letter) })),
+      resetAlphabet: () => set({ alphabet: DEFAULT_ALPHABET }),
+    }),
+    {
+      // All GitHub Pages sites under one account share an origin, so namespace the key.
+      name: 'substitution-cypher-tools:puzzle',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state): Saved => ({ cipherText: state.cipherText, key: state.key, alphabet: state.alphabet }),
+      merge: (persisted, current) => {
+        const saved = readSaved(persisted);
+        const cipherText = saved.cipherText ?? current.cipherText;
+        const parsed = parseCiphertext(cipherText);
+        const key = keepGuessesFor(saved.key ?? current.key, parsed.cipherLetters);
+        return {
+          ...current,
+          ...derive(cipherText, key),
+          alphabet: saved.alphabet ?? current.alphabet,
+        };
+      },
+    },
+  ),
+);
+
+/** The cipher letter of the focused box, or null. */
+export function selectFocusedCipher(state: PuzzleState): string | null {
+  return state.focusedIndex === null ? null : (state.parsed.letterCiphers[state.focusedIndex] ?? null);
+}

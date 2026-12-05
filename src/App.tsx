@@ -1,7 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { usePuzzle } from './state/store.ts';
 import { CiphertextInput } from './components/CiphertextInput.tsx';
+import { KeyPanel } from './components/KeyPanel.tsx';
+import { Keyboard } from './components/Keyboard.tsx';
+import { Toolbar } from './components/Toolbar.tsx';
 import { Workspace } from './components/Workspace.tsx';
+
+/**
+ * Ctrl/⌘+Z undoes guesses and Ctrl/⌘+Shift+Z (or Ctrl+Y) redoes them,
+ * except in ordinary text fields, which keep their own undo.
+ */
+function useUndoShortcuts() {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      const isUndo = k === 'z' && !e.shiftKey;
+      const isRedo = (k === 'z' && e.shiftKey) || (k === 'y' && e.ctrlKey && !e.metaKey);
+      if (!isUndo && !isRedo) return;
+      const target = e.target;
+      const isGuessField =
+        target instanceof HTMLInputElement && (target.dataset.letterIndex !== undefined || target.dataset.keyCipher !== undefined);
+      const isTextField =
+        target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !isGuessField);
+      if (isTextField) return;
+      e.preventDefault();
+      const { undo, redo } = usePuzzle.getState();
+      if (isUndo) undo();
+      else redo();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+}
 
 /** Lists plaintext letters guessed for more than one cipher letter. */
 function ConflictSummary() {
@@ -32,7 +63,12 @@ function ConflictSummary() {
 }
 
 export default function App() {
-  const [draft, setDraft] = useState('');
+  const cipherText = usePuzzle((s) => s.cipherText);
+  const [draft, setDraft] = useState(cipherText);
+  // The text box follows the workspace text (restored on reload, or changed by undo/redo).
+  useEffect(() => setDraft(cipherText), [cipherText]);
+  useUndoShortcuts();
+
   const parsed = usePuzzle((s) => s.parsed);
   const loadCipherText = usePuzzle((s) => s.loadCipherText);
   const guessedCount = usePuzzle((s) => parsed.cipherLetters.filter((c) => c in s.key).length);
@@ -50,23 +86,30 @@ export default function App() {
 
         <CiphertextInput value={draft} onChange={setDraft} onBuild={() => loadCipherText(draft)} />
 
-        <section aria-label="Cipher workspace" className="space-y-3">
+        <section aria-label="Cipher workspace" className="space-y-4">
           {parsed.lines.length === 0 ? (
             <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
               Enter a ciphertext and press <strong>Build workspace</strong>.
             </p>
           ) : (
             <>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                <p>
-                  {parsed.letterCount} letters, {parsed.cipherLetters.length} different cipher letters, {guessedCount}{' '}
-                  guessed
-                </p>
-                <p>Type a letter to guess · arrow keys move · Backspace clears</p>
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="space-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  <p>
+                    {parsed.letterCount} letters, {parsed.cipherLetters.length} different cipher letters,{' '}
+                    {guessedCount} guessed
+                  </p>
+                  <p>Type a letter to guess · arrow keys move · Backspace clears</p>
+                </div>
+                <Toolbar />
               </div>
               <ConflictSummary />
               <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50">
                 <Workspace parsed={parsed} />
+              </div>
+              <Keyboard />
+              <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50">
+                <KeyPanel />
               </div>
             </>
           )}

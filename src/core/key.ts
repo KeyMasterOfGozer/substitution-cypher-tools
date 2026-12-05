@@ -80,3 +80,10 @@ export function findConflicts(key: Key): Conflict[] {
 export function conflictedCiphers(conflicts: readonly Conflict[]): ReadonlySet<string> {
   return new Set(conflicts.flatMap((c) => c.ciphers));
 }
+
+/** Keeps only the guesses for cipher letters in `cipherLetters` (e.g. after the text is edited). */
+export function keepGuessesFor(key: Key, cipherLetters: readonly string[]): Key {
+  const keep = new Set(cipherLetters);
+  const entries = Object.entries(key).filter(([cipher]) => keep.has(cipher));
+  return entries.length === Object.keys(key).length ? key : Object.fromEntries(entries);
+}

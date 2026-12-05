@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_KEY, clearGuess, conflictedCiphers, findConflicts, readTypedLetter, setGuess } from '../src/core/key.ts';
+import {
+  EMPTY_KEY,
+  clearGuess,
+  conflictedCiphers,
+  findConflicts,
+  keepGuessesFor,
+  readTypedLetter,
+  setGuess,
+} from '../src/core/key.ts';
 
 describe('setGuess', () => {
   it('adds an uppercased guess', () => {
@@ -110,5 +118,16 @@ describe('conflictedCiphers', () => {
   it('collects every cipher letter in a conflict', () => {
     const set = conflictedCiphers(findConflicts({ A: 'T', B: 'E', C: 'T', D: 'S' }));
     expect([...set].sort()).toEqual(['A', 'C']);
+  });
+});
+
+describe('keepGuessesFor', () => {
+  it('drops guesses for cipher letters no longer in the text', () => {
+    expect(keepGuessesFor({ X: 'E', Q: 'T', Z: 'A' }, ['X', 'Z', 'M'])).toEqual({ X: 'E', Z: 'A' });
+  });
+
+  it('returns the same object when everything is kept', () => {
+    const key = { X: 'E' };
+    expect(keepGuessesFor(key, ['X', 'Y'])).toBe(key);
   });
 });

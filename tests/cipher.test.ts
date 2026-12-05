@@ -31,6 +31,10 @@ describe('normalizeLetter', () => {
     expect(normalizeLetter('þ')).toBe('Þ');
     expect(normalizeLetter('ŋ')).toBe('Ŋ');
   });
+
+  it('keeps a letter whose uppercase is two letters (ß) as it is', () => {
+    expect(normalizeLetter('ß')).toBe('ß');
+  });
 });
 
 describe('parseCiphertext', () => {

@@ -15,9 +15,14 @@ export function isLetter(symbol: string): boolean {
   return /^\p{L}$/u.test(symbol);
 }
 
-/** Uppercases a letter for display and comparison. */
+/**
+ * Uppercases a letter for display and comparison. A letter whose uppercase
+ * form is more than one symbol (ß → SS) is kept as it is, so a letter always
+ * stays a single symbol.
+ */
 export function normalizeLetter(symbol: string): string {
-  return symbol.toLocaleUpperCase('en');
+  const upper = symbol.toLocaleUpperCase('en');
+  return toSymbols(upper).length === 1 ? upper : symbol;
 }
 
 /** True for spaces, tabs and other whitespace (line breaks are handled separately). */

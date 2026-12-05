@@ -1,7 +1,7 @@
 import type { Cell, LetterCell, ParsedCiphertext, Word } from '../core/cipher.ts';
 import { readTypedLetter } from '../core/key.ts';
 import { nextEmptyIndex, stepIndex } from '../core/navigation.ts';
-import { usePuzzle } from '../state/store.ts';
+import { selectFocusedCipher, usePuzzle } from '../state/store.ts';
 
 /**
  * Shared sizing so letter cells and punctuation cells line up:
@@ -16,8 +16,33 @@ function boxAt(index: number): HTMLInputElement | null {
   return document.querySelector<HTMLInputElement>(`input[data-letter-index="${index}"]`);
 }
 
-function focusBox(index: number | null) {
+export function focusBox(index: number | null) {
   if (index !== null) boxAt(index)?.focus();
+}
+
+/**
+ * Guesses `letter` for the box at `index`, then moves focus to the next box
+ * whose cipher letter has no guess. Shared by typing and the on-screen keyboard.
+ */
+export function guessAt(index: number, letter: string) {
+  const { parsed, setGuess } = usePuzzle.getState();
+  const cipher = parsed.letterCiphers[index];
+  if (cipher === undefined) return;
+  setGuess(cipher, letter);
+  const { key } = usePuzzle.getState();
+  const next = nextEmptyIndex(parsed.letterCiphers, key, index);
+  if (next !== null) {
+    focusBox(next);
+  } else {
+    // Everything is guessed: stay here, letter selected for replacing.
+    const input = boxAt(index);
+    requestAnimationFrame(() => input?.select());
+  }
+}
+
+/** Moves focus `delta` boxes from `index`. */
+export function moveFocus(index: number, delta: number) {
+  focusBox(stepIndex(usePuzzle.getState().parsed.letterCount, index, delta));
 }
 
 /**
@@ -65,14 +90,13 @@ function LetterCellView({ cell }: { cell: LetterCell }) {
   // Each box subscribes only to its own cipher letter's state, so a change
   // re-renders just the boxes that share that letter.
   const guess = usePuzzle((s) => s.key[cell.cipher] ?? '');
-  const sameAsFocused = usePuzzle((s) => s.focusedCipher === cell.cipher);
+  const sameAsFocused = usePuzzle((s) => selectFocusedCipher(s) === cell.cipher);
   const inConflict = usePuzzle((s) => s.conflicted.has(cell.cipher));
-  const setGuess = usePuzzle((s) => s.setGuess);
   const clearGuess = usePuzzle((s) => s.clearGuess);
-  const setFocusedCipher = usePuzzle((s) => s.setFocusedCipher);
+  const setFocusedIndex = usePuzzle((s) => s.setFocusedIndex);
 
   const index = cell.letterIndex;
-  const moveBy = (delta: number) => focusBox(stepIndex(usePuzzle.getState().parsed.letterCount, index, delta));
+  const moveBy = (delta: number) => moveFocus(index, delta);
 
   return (
     <span className="flex flex-col items-center">
@@ -82,20 +106,8 @@ function LetterCellView({ cell }: { cell: LetterCell }) {
         onChange={(e) => {
           const letter = readTypedLetter(guess, e.target.value);
           if (letter === null) return; // not a letter: keep the old value
-          if (letter === '') {
-            clearGuess(cell.cipher);
-            return;
-          }
-          setGuess(cell.cipher, letter);
-          const { parsed, key } = usePuzzle.getState();
-          const next = nextEmptyIndex(parsed.letterCiphers, key, index);
-          if (next !== null) {
-            focusBox(next);
-          } else {
-            // Everything is guessed: stay here, letter selected for replacing.
-            const input = e.target;
-            requestAnimationFrame(() => input.select());
-          }
+          if (letter === '') clearGuess(cell.cipher);
+          else guessAt(index, letter);
         }}
         onKeyDown={(e) => {
           switch (e.key) {
@@ -134,13 +146,13 @@ function LetterCellView({ cell }: { cell: LetterCell }) {
           }
         }}
         onFocus={(e) => {
-          setFocusedCipher(cell.cipher);
+          setFocusedIndex(index);
           e.target.select();
         }}
         onBlur={(e) => {
           // Moving to another box sets its own letter; only clear when leaving the workspace.
           if (!(e.relatedTarget instanceof HTMLElement && e.relatedTarget.matches(BOX_SELECTOR))) {
-            setFocusedCipher(null);
+            setFocusedIndex(null);
           }
         }}
         onClick={(e) => e.currentTarget.select()}

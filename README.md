@@ -4,6 +4,18 @@ A browser workspace for solving simple substitution ciphers by hand. Paste in a 
 
 Everything runs locally in your browser. Your text is never sent anywhere.
 
+Live site: https://keymasterofgozer.github.io/substitution-cypher-tools/
+
+## Features
+
+- Solution box over every cipher letter; a guess fills every matching box
+- Focus jumps to the next unsolved box; arrow keys, Home/End, Space and Backspace to move
+- Same-letter highlighting, and conflict highlighting when two cipher letters share a guess
+- Key panel with letter counts, and the list of unused plaintext letters
+- On-screen keyboard, including extra letters such as Þ and Ŋ added to the plaintext alphabet
+- Undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Shift+Z) and reset
+- Autosave in the browser (`localStorage`); nothing leaves your machine
+
 See [PLAN.md](PLAN.md) for the full plan and milestones.
 
 ## Development
