@@ -19,3 +19,87 @@ export function isLetter(symbol: string): boolean {
 export function normalizeLetter(symbol: string): string {
   return symbol.toLocaleUpperCase('en');
 }
+
+/** True for spaces, tabs and other whitespace (line breaks are handled separately). */
+function isWhitespace(symbol: string): boolean {
+  return /^\s$/u.test(symbol);
+}
+
+/** A ciphertext letter: gets a solution box. */
+export interface LetterCell {
+  kind: 'letter';
+  /** The ciphertext letter, uppercased. */
+  cipher: string;
+  /** Position among all letter cells in the text, starting at 0. */
+  letterIndex: number;
+}
+
+/** Anything else inside a word (digits, punctuation): shown as-is, no box. */
+export interface OtherCell {
+  kind: 'other';
+  char: string;
+}
+
+export type Cell = LetterCell | OtherCell;
+
+/** A run of non-whitespace characters. Lines wrap only between words. */
+export interface Word {
+  cells: Cell[];
+}
+
+/** One line of the original text. An empty line has no words. */
+export interface Line {
+  words: Word[];
+}
+
+export interface ParsedCiphertext {
+  lines: Line[];
+  /** Total number of letter cells. */
+  letterCount: number;
+  /** Distinct ciphertext letters, in order of first appearance. */
+  cipherLetters: string[];
+}
+
+/**
+ * Turns ciphertext into lines of words of cells.
+ *
+ * - Line breaks are kept; blank lines at the very start and end are dropped.
+ * - Runs of spaces or tabs separate words.
+ * - Letters (any script) become letter cells, uppercased; everything else
+ *   stays attached to its word as an "other" cell.
+ */
+export function parseCiphertext(text: string): ParsedCiphertext {
+  const rawLines = text.replace(/\r\n?/g, '\n').split('\n');
+  while (rawLines.length > 0 && rawLines[0]!.trim() === '') rawLines.shift();
+  while (rawLines.length > 0 && rawLines[rawLines.length - 1]!.trim() === '') rawLines.pop();
+
+  const lines: Line[] = [];
+  const seen = new Set<string>();
+  const cipherLetters: string[] = [];
+  let letterIndex = 0;
+
+  for (const rawLine of rawLines) {
+    const words: Word[] = [];
+    let cells: Cell[] = [];
+
+    for (const symbol of toSymbols(rawLine)) {
+      if (isWhitespace(symbol)) {
+        if (cells.length > 0) words.push({ cells });
+        cells = [];
+      } else if (isLetter(symbol)) {
+        const cipher = normalizeLetter(symbol);
+        cells.push({ kind: 'letter', cipher, letterIndex: letterIndex++ });
+        if (!seen.has(cipher)) {
+          seen.add(cipher);
+          cipherLetters.push(cipher);
+        }
+      } else {
+        cells.push({ kind: 'other', char: symbol });
+      }
+    }
+    if (cells.length > 0) words.push({ cells });
+    lines.push({ words });
+  }
+
+  return { lines, letterCount: letterIndex, cipherLetters };
+}
