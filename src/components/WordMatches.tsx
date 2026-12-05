@@ -25,6 +25,7 @@ export function MatchBadge({ shape, posKey }: { shape: WordShape; posKey: string
   const hasConflict = usePuzzle((s) => shape.ciphers.some((c) => c !== null && s.conflicted.has(c)));
   const setGuesses = usePuzzle((s) => s.setGuesses);
   const wrapper = useRef<HTMLSpanElement>(null);
+  const badge = useRef<HTMLButtonElement>(null);
   const [alignRight, setAlignRight] = useState(false);
 
   // Close on Escape or a click elsewhere.
@@ -63,6 +64,7 @@ export function MatchBadge({ shape, posKey }: { shape: WordShape; posKey: string
   return (
     <span ref={wrapper} className="relative">
       <button
+        ref={badge}
         type="button"
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
@@ -103,6 +105,8 @@ export function MatchBadge({ shape, posKey }: { shape: WordShape; posKey: string
                     onClick={() => {
                       setGuesses(guessesFor(shape, word));
                       setOpenWord(null);
+                      // The list (and this button) goes away; keep keyboard focus nearby.
+                      badge.current?.focus();
                     }}
                     aria-label={`Fill in ${word}`}
                     className="rounded px-1 hover:bg-teal-100 hover:text-teal-900 focus:bg-teal-100 focus:text-teal-900 focus:outline-none dark:hover:bg-teal-900 dark:hover:text-teal-100 dark:focus:bg-teal-900 dark:focus:text-teal-100"

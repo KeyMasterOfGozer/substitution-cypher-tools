@@ -99,12 +99,13 @@ function DictionaryLetters() {
       <p className="mb-1 text-xs text-slate-500 dark:text-slate-400">
         Letters in the dictionary ({name}), most common first. Letters you’ve already used are faded.
       </p>
-      <div className="flex flex-wrap gap-1" aria-label="Dictionary letter frequencies">
+      <div role="list" className="flex flex-wrap gap-1" aria-label="Dictionary letter frequencies">
         {letters.map(({ item, share }) => {
           const isUsed = used.has(item);
           return (
             <span
               key={item}
+              role="listitem"
               className={`${CELL} flex flex-col items-center rounded-md py-1 ${isUsed ? 'opacity-35' : ''}`}
               title={`${item}: ${formatShare(share)} of letters in the dictionary${isUsed ? ' (already used)' : ''}`}
             >

@@ -154,7 +154,8 @@ export const usePuzzle = create<PuzzleState>()(
           // Letters are only ever added (undo doesn't cover the alphabet, so never take any away).
           let nextAlphabet = addLetters(state.alphabet, (alphabet ?? []).join(''));
           for (const plain of Object.values(key)) nextAlphabet = addLetters(nextAlphabet, plain);
-          const changes = commit(state, cipherText, key);
+          // Only guesses for letters in the text (a mismatched file could carry others).
+          const changes = commit(state, cipherText, keepGuessesFor(key, parseCiphertext(cipherText).cipherLetters));
           // commit skips an identical text and key; still apply the alphabet.
           return { ...changes, alphabet: nextAlphabet };
         }),
