@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { usePuzzle } from './state/store.ts';
 import { CiphertextInput } from './components/CiphertextInput.tsx';
+import { DictionaryPanel } from './components/DictionaryPanel.tsx';
 import { KeyPanel } from './components/KeyPanel.tsx';
-import { Keyboard } from './components/Keyboard.tsx';
 import { Toolbar } from './components/Toolbar.tsx';
 import { Workspace } from './components/Workspace.tsx';
 
@@ -107,13 +107,30 @@ export default function App() {
               <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50">
                 <Workspace parsed={parsed} />
               </div>
-              <Keyboard />
               <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50">
                 <KeyPanel />
               </div>
             </>
           )}
         </section>
+
+        <section
+          aria-label="Dictionary"
+          className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50"
+        >
+          <DictionaryPanel />
+        </section>
+
+        <footer className="border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          Word frequencies from{' '}
+          <a href="https://github.com/IlyaSemenov/wikipedia-word-frequency" className="underline">
+            wikipedia-word-frequency
+          </a>{' '}
+          (MIT), counted from Wikipedia text. ·{' '}
+          <a href="https://github.com/KeyMasterOfGozer/substitution-cypher-tools" className="underline">
+            Source code
+          </a>
+        </footer>
       </main>
     </div>
   );

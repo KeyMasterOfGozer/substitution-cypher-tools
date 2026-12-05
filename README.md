@@ -12,9 +12,10 @@ Live site: https://keymasterofgozer.github.io/substitution-cypher-tools/
 - Focus jumps to the next unsolved box; arrow keys, Home/End, Space and Backspace to move
 - Same-letter highlighting, and conflict highlighting when two cipher letters share a guess
 - Key panel with letter counts, and the list of unused plaintext letters
-- On-screen keyboard, including extra letters such as Þ and Ŋ added to the plaintext alphabet
+- Plaintext alphabet setting for extra letters such as Þ and Ŋ
 - Undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Shift+Z) and reset
 - Autosave in the browser (`localStorage`); nothing leaves your machine
+- Dictionary picker: an English word-frequency list, downloaded once and kept in the browser (IndexedDB), loaded in a background worker
 
 See [PLAN.md](PLAN.md) for the full plan and milestones.
 
@@ -29,6 +30,17 @@ npm test           # run the unit tests
 npm run build      # type-check and build into dist/
 npm run preview    # serve the built site locally
 ```
+
+## Word lists
+
+Dictionaries live in `public/dictionaries/` with a `manifest.json`. They're trimmed from larger frequency lists with:
+
+```bash
+npm run build:wordlist -- --source ../WordSearch/wikipedia-word-frequency/results/enwiki-2023-04-13.txt \
+  --id en-wiki-50 --name "English (Wikipedia, words used 50+ times)" --language en --min-count 50
+```
+
+See the comment at the top of `scripts/build-wordlist.mjs` for all options. The English list comes from [wikipedia-word-frequency](https://github.com/IlyaSemenov/wikipedia-word-frequency) (MIT), counted from Wikipedia text.
 
 ## Deployment
 

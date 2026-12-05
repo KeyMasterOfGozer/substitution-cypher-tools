@@ -57,7 +57,7 @@ Notes on how the reference workspace behaves (behavior only; this project will h
 
 - The workspace has a **plaintext alphabet** setting, A–Z by default. The user can add letters such as Þ and Ŋ.
 - A solution box accepts any single letter, typed or pasted, including ones outside A–Z.
-- The **on-screen keyboard** shows the whole plaintext alphabet. It's the main way to enter letters like Þ that a normal keyboard lacks, not just a touch-screen aid.
+- No on-screen keyboard (decided): phones bring up their own keyboard and computers have a physical one. Letters like Þ are typed with the system's own tools (e.g. a phone keyboard language that has them, or the macOS Character Viewer) or pasted.
 - In Part 2, selecting a dictionary sets the alphabet from that dictionary's letters.
 
 ### Linked fill
@@ -75,7 +75,7 @@ In a simple substitution, two ciphertext letters can't share a plaintext letter.
 - A plaintext letter that's already assigned to another ciphertext letter can still be entered.
 - Every box of every ciphertext letter mapped to that plaintext letter gets a **conflict highlight**, distinct from the focus and same-letter highlights.
 - The highlight clears as soon as only one ciphertext letter is mapped to that plaintext letter again.
-- The key panel and on-screen keyboard mark conflicting letters too, not just used ones.
+- The key panel marks conflicting letters too.
 
 This lets the user try out a guess without first undoing an earlier one. Blocking or moving the letter could be added later as a setting.
 
@@ -89,7 +89,6 @@ This lets the user try out a guess without first undoing an earlier one. Blockin
 ### Supporting panels
 
 - **Key panel**: a table of the current mapping, editable directly, listing unused plaintext letters.
-- **On-screen keyboard** with the full plaintext alphabet, marking used and conflicting letters (still clickable).
 - **Alphabet setting** for adding letters like Þ and Ŋ.
 - **Reset** (clear the key, keep the ciphertext) and **undo/redo**.
 - **Autosave** of the ciphertext, key and alphabet to the browser's `localStorage` (under a project-specific name), restored on reload. Undo history isn't saved.
@@ -109,7 +108,7 @@ This lets the user try out a guess without first undoing an earlier one. Blockin
   | 1,000 | 64k | 0.9 MB | — |
 
 - **Build script:** `scripts/build-wordlist.mjs` reads a source list, drops words below a cutoff and words with characters outside the language's alphabet, and writes a trimmed list into `public/dictionaries/`, plus a `manifest.json` listing the available lists. Only these trimmed lists are committed, never the 324 MB source repo.
-- **Proposed default:** English, count ≥ 50. Credit the source in the README and on the site.
+- **Built (milestone 7):** `en-wiki-50`, English words used 50+ times, made of a–z plus apostrophes and hyphens (so `don't` and `well-known` are kept; accented words and other scripts are dropped): 455,568 words, 5.8 MB, 2.5 MB gzipped. The source is credited in the README and the site footer.
 
 ### Loading and caching
 
@@ -184,7 +183,7 @@ substitution-cypher-tools/
 │   │   └── store.ts               # Zustand store
 │   ├── db/
 │   │   └── db.ts                  # Dexie schema
-│   └── components/                # Workspace, Cell, KeyPanel, Keyboard,
+│   └── components/                # Workspace, KeyPanel, DictionaryPanel,
 │                                  # WordMatches, DictionaryManager, ...
 ├── tests/                         # Vitest specs for src/core
 ├── PLAN.md
@@ -200,11 +199,11 @@ substitution-cypher-tools/
 3. **Linked fill:** the key in the store, entering and clearing letters, every matching box updating.
 4. **Navigation:** auto-advance, arrow keys, Backspace, focus and same-letter highlighting.
 5. **Conflicts:** detect plaintext letters mapped from more than one ciphertext letter, and highlight them.
-6. **Panels:** plaintext alphabet setting, key panel, on-screen keyboard, reset, undo/redo, autosave.
+6. **Panels:** plaintext alphabet setting, key panel, reset, undo/redo, autosave. (An on-screen keyboard was built, then removed.)
 
 **Part 2: dictionaries**
 
-7. **Word lists:** the build script, the trimmed English list, loading in the worker, caching in IndexedDB.
+7. **Word lists** (done): the build script, the trimmed English list, loading in the worker, caching in IndexedDB.
 8. **Word matching:** pattern index, per-word match counts, match list on hover or click.
 9. **Substitutions:** rule sets, generated variants (English with Þ, with Ŋ), the dictionary manager, setting the workspace alphabet from the selected dictionary.
 10. **Analysis and polish:** frequency analysis, export/import, puzzle tools, mobile layout, accessibility.

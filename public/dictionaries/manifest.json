@@ -1,0 +1,22 @@
+{
+  "dictionaries": [
+    {
+      "id": "en-wiki-50",
+      "name": "English (Wikipedia, words used 50+ times)",
+      "language": "en",
+      "file": "en-wiki-50.txt",
+      "words": 455568,
+      "bytes": 5801076,
+      "version": "f5d9b3d5540232ea",
+      "minCount": 50,
+      "letters": "a-z",
+      "punctuation": "'-",
+      "source": {
+        "name": "wikipedia-word-frequency",
+        "url": "https://github.com/IlyaSemenov/wikipedia-word-frequency",
+        "file": "enwiki-2023-04-13.txt",
+        "license": "MIT (word counts from Wikipedia text)"
+      }
+    }
+  ]
+}
