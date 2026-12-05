@@ -1,7 +1,10 @@
+import { useMemo } from 'react';
 import type { Cell, LetterCell, ParsedCiphertext, Word } from '../core/cipher.ts';
 import { readTypedLetter } from '../core/key.ts';
 import { nextEmptyIndex, stepIndex } from '../core/navigation.ts';
+import { shapeOfWord, type WordShape } from '../core/patterns.ts';
 import { selectFocusedCipher, usePuzzle } from '../state/store.ts';
+import { MatchBadge } from './WordMatches.tsx';
 
 /**
  * Shared sizing so letter cells and punctuation cells line up:
@@ -199,18 +202,22 @@ function LetterCellView({ cell }: { cell: LetterCell }) {
   );
 }
 
-function WordView({ word }: { word: Word }) {
+function WordView({ word, shape, posKey }: { word: Word; shape: WordShape | null; posKey: string }) {
   // Words wrap as a unit; a word wider than the whole workspace wraps inside itself.
   return (
-    <span className="inline-flex max-w-full flex-wrap gap-0.5">
-      {word.cells.map((cell, i) => (
-        <CellView key={i} cell={cell} />
-      ))}
+    <span className="inline-flex max-w-full flex-col items-start gap-0.5">
+      <span className="inline-flex max-w-full flex-wrap gap-0.5">
+        {word.cells.map((cell, i) => (
+          <CellView key={i} cell={cell} />
+        ))}
+      </span>
+      {shape && <MatchBadge shape={shape} posKey={posKey} />}
     </span>
   );
 }
 
 export function Workspace({ parsed }: { parsed: ParsedCiphertext }) {
+  const shapes = useMemo(() => parsed.lines.map((line) => line.words.map((w) => shapeOfWord(w.cells))), [parsed]);
   return (
     <div className="space-y-6 font-mono">
       {parsed.lines.map((line, i) =>
@@ -219,7 +226,7 @@ export function Workspace({ parsed }: { parsed: ParsedCiphertext }) {
         ) : (
           <div key={i} className="flex flex-wrap gap-x-4 gap-y-3 sm:gap-x-5">
             {line.words.map((word, j) => (
-              <WordView key={j} word={word} />
+              <WordView key={j} word={word} shape={shapes[i]?.[j] ?? null} posKey={`${i}:${j}`} />
             ))}
           </div>
         ),

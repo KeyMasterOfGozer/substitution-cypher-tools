@@ -16,6 +16,7 @@ Live site: https://keymasterofgozer.github.io/substitution-cypher-tools/
 - Undo/redo (Ctrl/⌘+Z, Ctrl/⌘+Shift+Z) and reset
 - Autosave in the browser (`localStorage`); nothing leaves your machine
 - Dictionary picker: an English word-frequency list, downloaded once and kept in the browser (IndexedDB), loaded in a background worker
+- Live word matching: under each cipher word, the number of dictionary words that fit its letter pattern and your guesses; click it for the most common matches
 
 See [PLAN.md](PLAN.md) for the full plan and milestones.
 

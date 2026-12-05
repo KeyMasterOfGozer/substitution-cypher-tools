@@ -204,7 +204,7 @@ substitution-cypher-tools/
 **Part 2: dictionaries**
 
 7. **Word lists** (done): the build script, the trimmed English list, loading in the worker, caching in IndexedDB.
-8. **Word matching:** pattern index, per-word match counts, match list on hover or click.
+8. **Word matching** (done): pattern index, per-word match counts, match list on click (a badge under each word opens it).
 9. **Substitutions:** rule sets, generated variants (English with Þ, with Ŋ), the dictionary manager, setting the workspace alphabet from the selected dictionary.
 10. **Analysis and polish:** frequency analysis, export/import, puzzle tools, mobile layout, accessibility.
 

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useDictionary } from './state/dictionary.ts';
+import { startMatching } from './state/matches.ts';
 import { usePuzzle } from './state/store.ts';
 import { CiphertextInput } from './components/CiphertextInput.tsx';
 import { DictionaryPanel } from './components/DictionaryPanel.tsx';
@@ -68,10 +70,12 @@ export default function App() {
   // The text box follows the workspace text (restored on reload, or changed by undo/redo).
   useEffect(() => setDraft(cipherText), [cipherText]);
   useUndoShortcuts();
+  useEffect(startMatching, []);
 
   const parsed = usePuzzle((s) => s.parsed);
   const loadCipherText = usePuzzle((s) => s.loadCipherText);
   const guessedCount = usePuzzle((s) => parsed.cipherLetters.filter((c) => c in s.key).length);
+  const noDictionary = useDictionary((s) => s.selectedId === null);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -100,6 +104,11 @@ export default function App() {
                     {guessedCount} guessed
                   </p>
                   <p>Type a letter to guess · arrow keys move · Backspace clears</p>
+                  <p>
+                    {noDictionary
+                      ? 'Choose a dictionary below to see how many words each cipher word could be.'
+                      : 'The number under each word is how many dictionary words fit; click it for the list.'}
+                  </p>
                 </div>
                 <Toolbar />
               </div>

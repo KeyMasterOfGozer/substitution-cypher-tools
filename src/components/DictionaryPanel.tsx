@@ -20,7 +20,11 @@ function StatusLine({ status }: { status: DictionaryStatus }) {
           </span>
         );
       }
-      return <span>{phase === 'cache' ? 'Checking saved copy…' : 'Reading words…'}</span>;
+      return (
+        <span>
+          {phase === 'cache' ? 'Checking saved copy…' : phase === 'parse' ? 'Reading words…' : 'Indexing words by pattern…'}
+        </span>
+      );
     }
     case 'ready': {
       const r = status.result;
@@ -60,7 +64,7 @@ export function DictionaryPanel() {
     <div className="space-y-2 text-sm">
       <h2 className="text-sm font-semibold">Dictionary</h2>
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        A word list for word matching (coming next). It’s downloaded once and kept in this browser.
+        A word list for counting the words each cipher word could be. It’s downloaded once and kept in this browser.
       </p>
       {manifestError ? (
         <p className="text-rose-700 dark:text-rose-300">{manifestError}</p>

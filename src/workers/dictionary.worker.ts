@@ -5,13 +5,14 @@
  * Loaded lists stay in this worker's memory for the matching features.
  */
 import { db } from '../db/db.ts';
-import { parseWordList, wordListLetters, type DictionaryInfo, type WordList } from '../core/wordlist.ts';
+import { buildPatternIndex, matchWord, type MatchResult, type PatternIndex } from '../core/patterns.ts';
+import { parseWordList, wordListLetters, type DictionaryInfo } from '../core/wordlist.ts';
 import type { FromWorker, ToWorker } from '../dictionary/protocol.ts';
 
 declare const self: DedicatedWorkerGlobalScope;
 
-/** Word lists loaded so far, by dictionary id. */
-const loaded = new Map<string, WordList>();
+/** Pattern indexes of the word lists loaded so far, by dictionary id. */
+const loaded = new Map<string, PatternIndex>();
 
 const post = (message: FromWorker) => self.postMessage(message);
 
@@ -57,7 +58,7 @@ async function download(requestId: number, info: DictionaryInfo, url: string): P
   return chunks.join('');
 }
 
-async function load({ requestId, info, url }: ToWorker) {
+async function load({ requestId, info, url }: Extract<ToWorker, { type: 'load' }>) {
   const start = performance.now();
   post({ type: 'progress', requestId, phase: 'cache' });
   let text = await readCache(info);
@@ -71,7 +72,8 @@ async function load({ requestId, info, url }: ToWorker) {
   post({ type: 'progress', requestId, phase: 'parse' });
   const list = parseWordList(text);
   if (list.words.length === 0) throw new Error('The word list is empty or unreadable');
-  loaded.set(info.id, list);
+  post({ type: 'progress', requestId, phase: 'index' });
+  loaded.set(info.id, buildPatternIndex(list.words));
   if (!fromCache) cached = await writeCache(info, text);
 
   post({
@@ -87,15 +89,27 @@ async function load({ requestId, info, url }: ToWorker) {
   });
 }
 
+function match({ requestId, dictionaryId, shapes, key, limit }: Extract<ToWorker, { type: 'match' }>) {
+  const index = loaded.get(dictionaryId);
+  if (!index) throw new Error(`Dictionary ${dictionaryId} isn't loaded`);
+  const start = performance.now();
+  const results: Record<string, MatchResult> = {};
+  for (const shape of shapes) results[shape.id] = matchWord(index, shape, key, limit);
+  post({ type: 'matches', requestId, results, ms: Math.round(performance.now() - start) });
+}
+
+const fail = (requestId: number, error: unknown) =>
+  post({ type: 'error', requestId, message: error instanceof Error ? error.message : String(error) });
+
 self.onmessage = (event: MessageEvent<ToWorker>) => {
   const message = event.data;
   if (message.type === 'load') {
-    load(message).catch((error: unknown) =>
-      post({
-        type: 'error',
-        requestId: message.requestId,
-        message: error instanceof Error ? error.message : String(error),
-      }),
-    );
+    load(message).catch((error: unknown) => fail(message.requestId, error));
+  } else if (message.type === 'match') {
+    try {
+      match(message);
+    } catch (error) {
+      fail(message.requestId, error);
+    }
   }
 };
