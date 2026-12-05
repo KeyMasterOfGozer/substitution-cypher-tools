@@ -3,6 +3,34 @@ import { usePuzzle } from './state/store.ts';
 import { CiphertextInput } from './components/CiphertextInput.tsx';
 import { Workspace } from './components/Workspace.tsx';
 
+/** Lists plaintext letters guessed for more than one cipher letter. */
+function ConflictSummary() {
+  const conflicts = usePuzzle((s) => s.conflicts);
+  return (
+    <div role="status" aria-live="polite">
+      {conflicts.length > 0 && (
+        <p className="rounded-md border border-rose-300 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+          <span className="font-semibold">
+            {conflicts.length === 1 ? 'Conflict' : `${conflicts.length} conflicts`}:
+          </span>{' '}
+          {conflicts.map((c, i) => (
+            <span key={c.plain}>
+              {i > 0 && '; '}
+              <span className="font-mono font-semibold">{c.plain}</span> is guessed for{' '}
+              {c.ciphers.map((cipher, j) => (
+                <span key={cipher}>
+                  {j > 0 && (j === c.ciphers.length - 1 ? ' and ' : ', ')}
+                  <span className="font-mono font-semibold">{cipher}</span>
+                </span>
+              ))}
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const [draft, setDraft] = useState('');
   const parsed = usePuzzle((s) => s.parsed);
@@ -36,6 +64,7 @@ export default function App() {
                 </p>
                 <p>Type a letter to guess · arrow keys move · Backspace clears</p>
               </div>
+              <ConflictSummary />
               <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50">
                 <Workspace parsed={parsed} />
               </div>

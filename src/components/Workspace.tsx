@@ -66,6 +66,7 @@ function LetterCellView({ cell }: { cell: LetterCell }) {
   // re-renders just the boxes that share that letter.
   const guess = usePuzzle((s) => s.key[cell.cipher] ?? '');
   const sameAsFocused = usePuzzle((s) => s.focusedCipher === cell.cipher);
+  const inConflict = usePuzzle((s) => s.conflicted.has(cell.cipher));
   const setGuess = usePuzzle((s) => s.setGuess);
   const clearGuess = usePuzzle((s) => s.clearGuess);
   const setFocusedCipher = usePuzzle((s) => s.setFocusedCipher);
@@ -147,17 +148,32 @@ function LetterCellView({ cell }: { cell: LetterCell }) {
         autoCorrect="off"
         autoCapitalize="characters"
         spellCheck={false}
-        aria-label={`Solution for cipher letter ${cell.cipher}, letter ${index + 1}`}
+        aria-label={`Solution for cipher letter ${cell.cipher}, letter ${index + 1}${
+          inConflict ? ', conflicts with another cipher letter' : ''
+        }`}
+        aria-invalid={inConflict || undefined}
         data-letter-index={index}
+        data-conflict={inConflict || undefined}
         className={[
           BOX,
           'rounded border text-center font-mono text-lg font-semibold uppercase caret-transparent',
-          'text-teal-700 dark:text-teal-300',
-          'focus:border-teal-600 focus:bg-teal-100 focus:outline-none focus:ring-2 focus:ring-teal-600/50',
-          'dark:focus:border-teal-400 dark:focus:bg-teal-900/70',
-          sameAsFocused
-            ? 'border-teal-400 bg-teal-50 dark:border-teal-600 dark:bg-teal-950'
-            : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900',
+          'focus:outline-none focus:ring-2',
+          inConflict
+            ? [
+                // Conflict: rose border and text, on top of the focus / same-letter background.
+                'border-2 border-rose-500 text-rose-700 dark:border-rose-400 dark:text-rose-300',
+                'focus:border-rose-600 focus:ring-rose-500/50 dark:focus:border-rose-300',
+                sameAsFocused ? 'bg-rose-100 dark:bg-rose-950' : 'bg-rose-50 dark:bg-rose-950/50',
+                'focus:bg-rose-200 dark:focus:bg-rose-900',
+              ].join(' ')
+            : [
+                'text-teal-700 dark:text-teal-300',
+                'focus:border-teal-600 focus:bg-teal-100 focus:ring-teal-600/50',
+                'dark:focus:border-teal-400 dark:focus:bg-teal-900/70',
+                sameAsFocused
+                  ? 'border-teal-400 bg-teal-50 dark:border-teal-600 dark:bg-teal-950'
+                  : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900',
+              ].join(' '),
         ].join(' ')}
       />
       <span

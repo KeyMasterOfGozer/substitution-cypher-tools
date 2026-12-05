@@ -1,6 +1,14 @@
 import { create } from 'zustand';
 import { parseCiphertext, type ParsedCiphertext } from '../core/cipher.ts';
-import { EMPTY_KEY, clearGuess, setGuess, type Key } from '../core/key.ts';
+import {
+  EMPTY_KEY,
+  clearGuess,
+  conflictedCiphers,
+  findConflicts,
+  setGuess,
+  type Conflict,
+  type Key,
+} from '../core/key.ts';
 
 interface PuzzleState {
   /** The ciphertext the workspace was built from. */
@@ -8,6 +16,10 @@ interface PuzzleState {
   parsed: ParsedCiphertext;
   /** Guessed plaintext letter for each ciphertext letter. */
   key: Key;
+  /** Plaintext letters guessed for more than one cipher letter (derived from `key`). */
+  conflicts: Conflict[];
+  /** Cipher letters involved in any conflict (derived from `key`). */
+  conflicted: ReadonlySet<string>;
   /** Cipher letter of the focused solution box, for highlighting; null when none is focused. */
   focusedCipher: string | null;
 
@@ -21,17 +33,28 @@ interface PuzzleState {
   setFocusedCipher: (cipher: string | null) => void;
 }
 
+/** State that changes together with the key. Returns nothing new if the key didn't change. */
+function withKey(state: PuzzleState, key: Key): Partial<PuzzleState> {
+  if (key === state.key) return {};
+  const conflicts = findConflicts(key);
+  return { key, conflicts, conflicted: conflictedCiphers(conflicts) };
+}
+
 export const usePuzzle = create<PuzzleState>()((set) => ({
   cipherText: '',
   parsed: parseCiphertext(''),
   key: EMPTY_KEY,
+  conflicts: [],
+  conflicted: new Set(),
   focusedCipher: null,
 
   loadCipherText: (text) =>
     set((state) =>
-      text === state.cipherText ? state : { cipherText: text, parsed: parseCiphertext(text), key: EMPTY_KEY },
+      text === state.cipherText
+        ? {}
+        : { cipherText: text, parsed: parseCiphertext(text), ...withKey(state, EMPTY_KEY) },
     ),
-  setGuess: (cipher, plain) => set((state) => ({ key: setGuess(state.key, cipher, plain) })),
-  clearGuess: (cipher) => set((state) => ({ key: clearGuess(state.key, cipher) })),
+  setGuess: (cipher, plain) => set((state) => withKey(state, setGuess(state.key, cipher, plain))),
+  clearGuess: (cipher) => set((state) => withKey(state, clearGuess(state.key, cipher))),
   setFocusedCipher: (cipher) => set({ focusedCipher: cipher }),
 }));

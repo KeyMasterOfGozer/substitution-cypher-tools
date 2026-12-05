@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_KEY, clearGuess, readTypedLetter, setGuess } from '../src/core/key.ts';
+import { EMPTY_KEY, clearGuess, conflictedCiphers, findConflicts, readTypedLetter, setGuess } from '../src/core/key.ts';
 
 describe('setGuess', () => {
   it('adds an uppercased guess', () => {
@@ -82,5 +82,33 @@ describe('readTypedLetter', () => {
 
   it('handles thorn', () => {
     expect(readTypedLetter('E', 'Eþ')).toBe('Þ');
+  });
+});
+
+describe('findConflicts', () => {
+  it('finds nothing when every guess is different', () => {
+    expect(findConflicts({ X: 'E', Y: 'T' })).toEqual([]);
+  });
+
+  it('finds a plaintext letter shared by two cipher letters', () => {
+    expect(findConflicts({ X: 'E', Q: 'E', Y: 'T' })).toEqual([{ plain: 'E', ciphers: ['Q', 'X'] }]);
+  });
+
+  it('finds several conflicts, sorted, including three-way ones', () => {
+    expect(findConflicts({ A: 'T', B: 'E', C: 'T', D: 'E', F: 'T' })).toEqual([
+      { plain: 'E', ciphers: ['B', 'D'] },
+      { plain: 'T', ciphers: ['A', 'C', 'F'] },
+    ]);
+  });
+
+  it('handles thorn', () => {
+    expect(findConflicts({ X: 'Þ', Y: 'Þ' })).toEqual([{ plain: 'Þ', ciphers: ['X', 'Y'] }]);
+  });
+});
+
+describe('conflictedCiphers', () => {
+  it('collects every cipher letter in a conflict', () => {
+    const set = conflictedCiphers(findConflicts({ A: 'T', B: 'E', C: 'T', D: 'S' }));
+    expect([...set].sort()).toEqual(['A', 'C']);
   });
 });

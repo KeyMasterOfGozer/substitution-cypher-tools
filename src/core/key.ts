@@ -49,3 +49,34 @@ export function readTypedLetter(previous: string, typed: string): string | null 
   if (letters.length === 0) return added.length === 0 ? previous : null;
   return normalizeLetter(letters[letters.length - 1]!);
 }
+
+/** A plaintext letter guessed for more than one ciphertext letter. */
+export interface Conflict {
+  plain: string;
+  /** The ciphertext letters sharing it, in alphabetical order. */
+  ciphers: string[];
+}
+
+/**
+ * Lists plaintext letters that more than one ciphertext letter maps to.
+ * In a simple substitution that can't be right, so the UI flags them.
+ * Sorted by plaintext letter.
+ */
+export function findConflicts(key: Key): Conflict[] {
+  const byPlain = new Map<string, string[]>();
+  for (const [cipher, plain] of Object.entries(key)) {
+    const list = byPlain.get(plain);
+    if (list) list.push(cipher);
+    else byPlain.set(plain, [cipher]);
+  }
+  const compare = (a: string, b: string) => a.localeCompare(b, 'en');
+  return [...byPlain]
+    .filter(([, ciphers]) => ciphers.length > 1)
+    .map(([plain, ciphers]) => ({ plain, ciphers: ciphers.sort(compare) }))
+    .sort((a, b) => compare(a.plain, b.plain));
+}
+
+/** The set of ciphertext letters involved in any conflict. */
+export function conflictedCiphers(conflicts: readonly Conflict[]): ReadonlySet<string> {
+  return new Set(conflicts.flatMap((c) => c.ciphers));
+}
