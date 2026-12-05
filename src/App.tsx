@@ -74,7 +74,6 @@ export default function App() {
   useEffect(startMatching, []);
 
   const parsed = usePuzzle((s) => s.parsed);
-  const loadCipherText = usePuzzle((s) => s.loadCipherText);
   const guessedCount = usePuzzle((s) => parsed.cipherLetters.filter((c) => c in s.key).length);
   const noDictionary = useDictionary((s) => s.selectedId === null);
 
@@ -89,7 +88,7 @@ export default function App() {
           </p>
         </header>
 
-        <CiphertextInput value={draft} onChange={setDraft} onBuild={() => loadCipherText(draft)} />
+        <CiphertextInput value={draft} onChange={setDraft} />
 
         <section aria-label="Cipher workspace" className="space-y-4">
           {parsed.lines.length === 0 ? (
