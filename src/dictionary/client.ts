@@ -3,14 +3,18 @@
  */
 import type { Key } from '../core/key.ts';
 import type { MatchResult, WordShape } from '../core/patterns.ts';
+import type { Rule } from '../core/substitutions.ts';
 import { parseManifest, type DictionaryInfo, type Manifest } from '../core/wordlist.ts';
-import type { FromWorker, LoadPhase, ToWorker } from './protocol.ts';
+import type { BaseSource, DictionarySpec, FromWorker, LoadPhase, ToWorker } from './protocol.ts';
 
 export type LoadProgress = { phase: LoadPhase; loaded?: number; total?: number };
 export type LoadResult = Extract<FromWorker, { type: 'ready' }>;
-export type MatchesResult = Extract<FromWorker, { type: 'matches' }>;
+export type PreviewResult = Extract<FromWorker, { type: 'preview' }>;
 
 const dictionariesUrl = (file: string) => new URL(`dictionaries/${file}`, document.baseURI).href;
+
+/** A base list from the manifest, with its absolute URL. */
+export const baseSource = (info: DictionaryInfo): BaseSource => ({ info, url: dictionariesUrl(info.file) });
 
 export async function fetchManifest(): Promise<Manifest> {
   const response = await fetch(dictionariesUrl('manifest.json'));
@@ -18,9 +22,9 @@ export async function fetchManifest(): Promise<Manifest> {
   return parseManifest(await response.json());
 }
 
-type Final = Extract<FromWorker, { type: 'ready' | 'matches' }>;
+type Reply = Exclude<FromWorker, { type: 'progress' | 'error' }>;
 interface Pending {
-  resolve: (result: Final) => void;
+  resolve: (result: Reply) => void;
   reject: (error: Error) => void;
   onProgress?: (p: LoadProgress) => void;
 }
@@ -56,22 +60,25 @@ function getWorker(): Worker {
 /** Distributes `Omit` over a union, so each message type keeps its own fields. */
 type WithoutRequestId<T> = T extends unknown ? Omit<T, 'requestId'> : never;
 
-function send(message: WithoutRequestId<ToWorker>, onProgress?: (p: LoadProgress) => void): Promise<Final> {
+/** Sends a request and waits for the reply of type `expect`. */
+function send<T extends Reply['type']>(
+  message: WithoutRequestId<ToWorker>,
+  expect: T,
+  onProgress?: (p: LoadProgress) => void,
+): Promise<Extract<Reply, { type: T }>> {
   const requestId = nextRequestId++;
-  return new Promise((resolve, reject) => {
+  return new Promise<Reply>((resolve, reject) => {
     pending.set(requestId, { resolve, reject, onProgress });
     getWorker().postMessage({ ...message, requestId } as ToWorker);
+  }).then((reply) => {
+    if (reply.type !== expect) throw new Error('Unexpected reply from the dictionary worker');
+    return reply as Extract<Reply, { type: T }>;
   });
 }
 
-/** Loads a dictionary in the worker (from cache or by downloading it) and indexes it. */
-export async function loadDictionary(
-  info: DictionaryInfo,
-  onProgress: (p: LoadProgress) => void,
-): Promise<LoadResult> {
-  const result = await send({ type: 'load', info, url: dictionariesUrl(info.file) }, onProgress);
-  if (result.type !== 'ready') throw new Error('Unexpected reply from the dictionary worker');
-  return result;
+/** Loads a dictionary in the worker (from cache or by downloading it), applies its rules and indexes it. */
+export function loadDictionary(spec: DictionarySpec, onProgress: (p: LoadProgress) => void): Promise<LoadResult> {
+  return send({ type: 'load', spec }, 'ready', onProgress);
 }
 
 /** Matches cipher words against a loaded dictionary. */
@@ -81,7 +88,16 @@ export async function matchWords(
   key: Key,
   limit: number,
 ): Promise<{ results: Record<string, MatchResult>; ms: number }> {
-  const result = await send({ type: 'match', dictionaryId, shapes, key, limit });
-  if (result.type !== 'matches') throw new Error('Unexpected reply from the dictionary worker');
-  return { results: result.results, ms: result.ms };
+  const { results, ms } = await send({ type: 'match', dictionaryId, shapes, key, limit }, 'matches');
+  return { results, ms };
+}
+
+/** What a set of rules would do to a base list (without loading it as a dictionary). */
+export function previewRules(base: BaseSource, rules: Rule[]): Promise<PreviewResult> {
+  return send({ type: 'preview', base, rules }, 'preview');
+}
+
+/** The dictionary's words as "word count" lines. */
+export async function exportDictionary(spec: DictionarySpec): Promise<string> {
+  return (await send({ type: 'export', spec }, 'exported')).text;
 }

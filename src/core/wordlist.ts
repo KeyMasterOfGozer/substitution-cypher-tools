@@ -74,3 +74,10 @@ export function parseManifest(value: unknown): Manifest {
   }
   return value as Manifest;
 }
+
+/** Writes a list back out as "word count" lines (readable by parseWordList). */
+export function serializeWordList(list: WordList): string {
+  let text = '';
+  for (let i = 0; i < list.words.length; i++) text += `${list.words[i]} ${list.counts[i]}\n`;
+  return text;
+}

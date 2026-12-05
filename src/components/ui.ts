@@ -4,3 +4,6 @@ export const BUTTON =
 
 export const CHIP =
   'inline-flex items-center gap-1 rounded-full border border-slate-300 bg-white px-2 py-0.5 font-mono text-sm dark:border-slate-700 dark:bg-slate-900';
+
+export const INPUT =
+  'rounded-md border border-slate-300 bg-white px-2 py-1.5 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/30 dark:border-slate-700 dark:bg-slate-900';

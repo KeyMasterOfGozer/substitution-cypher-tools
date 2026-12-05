@@ -114,16 +114,17 @@ This lets the user try out a guess without first undoing an earlier one. Blockin
 
 - Lists load on demand, the first time they're needed, and the workspace works without one.
 - Parsing and indexing run in a **Web Worker**, so the page doesn't freeze.
-- Loaded and generated dictionaries are saved in the browser's IndexedDB (via Dexie), so each list is downloaded once and later visits are instant.
+- Downloaded word lists are saved in the browser's IndexedDB (via Dexie), so each list is downloaded once and later visits are instant. Generated variants are not saved: they're regenerated from the saved base list, which is fast (see below).
 
 ### Substitution rule sets (thorn, eng, …)
 
 - A **rule set** is an ordered list of string replacements applied to every word of a base list, for example `th → þ` and `ng → ŋ`.
 - A **dictionary** is a base list plus an optional rule set. "English with thorn" = English list + `th → þ`.
-- Variants are generated in the browser rather than shipped as extra files. Rewriting 481k words should take around a second or less in the worker (estimate, not yet measured). Words that become identical after replacement have their counts added together.
+- Variants are generated in the browser rather than shipped as extra files. Rewriting the 456k-word list takes about 150 ms (measured in Node); with indexing, switching to a variant takes about a second in the browser. Words that become identical after replacement have their counts added together.
 - The plaintext alphabet of the result is the set of letters its words use. Selecting the thorn dictionary sets the workspace alphabet to include Þ.
 - Note: a plain `th → þ` also rewrites words like "lighthouse", where t and h are separate sounds. Rules may need exceptions (see open questions).
-- A **dictionary manager** page creates, names, edits and deletes rule sets, picks the active dictionary, and downloads a generated list as a file. Arbitrary new substitutions don't need any code changes.
+- A **dictionary manager** creates, names, edits and deletes rule sets, picks the active dictionary, and downloads a generated list as a file. Arbitrary new substitutions don't need any code changes.
+- **Built (milestone 9):** two built-in variants, *English with thorn* (th → þ) and *English with thorn and eng* (th → þ, ng → ŋ), which can be copied but not edited. Custom variants (a name, a base list and ordered rules) are saved in `localStorage`. The editor checks rules (only letters, apostrophes and hyphens), previews how many words change with examples, and offers th → þ / ng → ŋ presets and þ / ŋ insert buttons. Choosing a dictionary adds its letters to the workspace alphabet; it never removes any. Rules are plain replace-all for now (no exceptions).
 
 ### Live word-match counts
 
@@ -205,7 +206,7 @@ substitution-cypher-tools/
 
 7. **Word lists** (done): the build script, the trimmed English list, loading in the worker, caching in IndexedDB.
 8. **Word matching** (done): pattern index, per-word match counts, match list on click (a badge under each word opens it).
-9. **Substitutions:** rule sets, generated variants (English with Þ, with Ŋ), the dictionary manager, setting the workspace alphabet from the selected dictionary.
+9. **Substitutions** (done): rule sets, generated variants (English with Þ, with Ŋ), the dictionary manager, setting the workspace alphabet from the selected dictionary.
 10. **Analysis and polish:** frequency analysis, export/import, puzzle tools, mobile layout, accessibility.
 
 ## Open questions
