@@ -10,6 +10,7 @@ import type { BaseSource, DictionarySpec, FromWorker, LoadPhase, ToWorker } from
 export type LoadProgress = { phase: LoadPhase; loaded?: number; total?: number };
 export type LoadResult = Extract<FromWorker, { type: 'ready' }>;
 export type PreviewResult = Extract<FromWorker, { type: 'preview' }>;
+export type SuggestionsResult = Extract<FromWorker, { type: 'suggestions' }>;
 
 const dictionariesUrl = (file: string) => new URL(`dictionaries/${file}`, document.baseURI).href;
 
@@ -100,4 +101,9 @@ export function previewRules(base: BaseSource, rules: Rule[]): Promise<PreviewRe
 /** The dictionary's words as "word count" lines. */
 export async function exportDictionary(spec: DictionarySpec): Promise<string> {
   return (await send({ type: 'export', spec }, 'exported')).text;
+}
+
+/** Possible exceptions (compound words) for the last rule, after the earlier rules are applied. */
+export function suggestExceptionsFor(base: BaseSource, rules: Rule[]): Promise<SuggestionsResult> {
+  return send({ type: 'suggest', base, rules }, 'suggestions');
 }

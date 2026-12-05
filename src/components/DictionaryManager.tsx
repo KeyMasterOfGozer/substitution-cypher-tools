@@ -12,6 +12,7 @@ import {
 } from '../core/substitutions.ts';
 import { baseSource, previewRules, type PreviewResult } from '../dictionary/client.ts';
 import { newVariantId, useDictionary } from '../state/dictionary.ts';
+import { RuleExceptions } from './RuleExceptions.tsx';
 import { BUTTON, INPUT } from './ui.ts';
 
 /** Letters that are hard to type, offered as insert buttons. */
@@ -35,7 +36,9 @@ function RulePreview({ preview, pending }: { preview: PreviewResult | null; pend
       <p>
         Changes <strong>{preview.changed.toLocaleString()}</strong> words
         {preview.merged > 0 && <>, {preview.merged.toLocaleString()} merged with an existing word</>}
-        {preview.dropped > 0 && <>, {preview.dropped.toLocaleString()} removed (nothing left)</>}.{' '}
+        {preview.dropped > 0 && <>, {preview.dropped.toLocaleString()} removed (nothing left)</>}
+        {preview.excepted > 0 && <>, {preview.excepted.toLocaleString()} left as they were by exceptions</>}
+        {preview.extraSpellings > 0 && <> ({preview.extraSpellings.toLocaleString()} kept in both spellings)</>}.{' '}
         {preview.words.toLocaleString()} words in all. Letters: <span className="font-mono">{describeLetters(preview.letters)}</span>
       </p>
       {preview.examples.length > 0 && (
@@ -61,6 +64,8 @@ function VariantEditor({ initial, onDone }: { initial: Variant; onDone: () => vo
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  /** Rules whose exceptions panel is open, by index (closed whenever rules move). */
+  const [openExceptions, setOpenExceptions] = useState<ReadonlySet<number>>(new Set());
   /** The rule field that last had focus, for the insert-letter buttons. */
   const lastField = useRef<{ index: number; side: 'from' | 'to' } | null>(null);
 
@@ -101,11 +106,20 @@ function VariantEditor({ initial, onDone }: { initial: Variant; onDone: () => vo
 
   const updateRule = (index: number, side: 'from' | 'to', value: string) =>
     setRules((rs) => rs.map((r, i) => (i === index ? { ...r, [side]: value } : r)));
-  const moveRule = (index: number, delta: number) =>
+  const moveRule = (index: number, delta: number) => {
+    setOpenExceptions(new Set());
     setRules((rs) => {
       const next = [...rs];
       const [rule] = next.splice(index, 1);
       next.splice(index + delta, 0, rule!);
+      return next;
+    });
+  };
+  const toggleExceptions = (index: number) =>
+    setOpenExceptions((open) => {
+      const next = new Set(open);
+      if (next.has(index)) next.delete(index);
+      else next.add(index);
       return next;
     });
   const insertLetter = (letter: string) => {
@@ -155,7 +169,9 @@ function VariantEditor({ initial, onDone }: { initial: Variant; onDone: () => vo
       <fieldset className="space-y-2">
         <legend className="text-xs font-medium">Substitutions, applied in order to every word</legend>
         {rules.map((rule, index) => {
-          const ruleProblem = problems.find((p) => p.index === index);
+          const ruleProblems = problems.filter((p) => p.index === index);
+          const ruleProblem = ruleProblems[0];
+          const exceptionCount = rule.except?.filter((e) => e.trim() !== '').length ?? 0;
           return (
             <div key={index} className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -205,13 +221,36 @@ function VariantEditor({ initial, onDone }: { initial: Variant; onDone: () => vo
                 <button
                   type="button"
                   className={ICON_BUTTON}
-                  onClick={() => setRules((rs) => rs.filter((_, i) => i !== index))}
+                  onClick={() => {
+                    setOpenExceptions(new Set());
+                    setRules((rs) => rs.filter((_, i) => i !== index));
+                  }}
                   aria-label={`Remove rule ${index + 1}`}
                 >
                   ×
                 </button>
+                <button
+                  type="button"
+                  className={ICON_BUTTON}
+                  aria-expanded={openExceptions.has(index)}
+                  onClick={() => toggleExceptions(index)}
+                >
+                  Exceptions{exceptionCount > 0 && ` (${exceptionCount}${rule.keepBoth ? ', both kept' : ''})`}
+                </button>
               </div>
-              {ruleProblem && <p className="text-xs text-rose-700 dark:text-rose-300">{ruleProblem.message}</p>}
+              {ruleProblems.map((p) => (
+                <p key={p.message} className="text-xs text-rose-700 dark:text-rose-300">
+                  {p.message}
+                </p>
+              ))}
+              {openExceptions.has(index) && (
+                <RuleExceptions
+                  rule={rule}
+                  rulesUpTo={rules.slice(0, index + 1)}
+                  base={base}
+                  onChange={(next) => setRules((rs) => rs.map((r, i) => (i === index ? next : r)))}
+                />
+              )}
             </div>
           );
         })}

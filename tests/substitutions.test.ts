@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { parseCiphertext } from '../src/core/cipher.ts';
 import { buildPatternIndex, matchWord, shapeOfWord } from '../src/core/patterns.ts';
 import {
+  applyRule,
   applyRules,
+  applyRulesAll,
+  suggestExceptions,
   describeRules,
   normalizeRule,
   readVariants,
@@ -113,5 +116,82 @@ describe('readVariants', () => {
     ];
     expect(readVariants(saved)).toEqual([{ id: 'a', name: 'A', baseId: 'en', rules: [{ from: 'th', to: 'þ' }] }]);
     expect(readVariants(null)).toEqual([]);
+  });
+});
+
+const thorn = (except?: string[], keepBoth?: boolean) => ({ from: 'th', to: 'þ', except, keepBoth });
+
+describe('exceptions', () => {
+  it('leave a "from" alone inside an exception (word or part of a word)', () => {
+    expect(applyRule('lighthouse', thorn(['lighthouse']))).toBe('lighthouse');
+    expect(applyRule('lighthouses', thorn(['thouse']))).toBe('lighthouses');
+    expect(applyRule('outhouse', thorn(['thouse']))).toBe('outhouse');
+    expect(applyRule('the', thorn(['thouse']))).toBe('þe');
+  });
+
+  it('only protect the occurrence they cover', () => {
+    expect(applyRule('thoughthouse', thorn(['thouse']))).toBe('þoughthouse');
+  });
+
+  it('can be ignored to replace everything', () => {
+    expect(applyRule('lighthouse', thorn(['lighthouse']), false)).toBe('lighþouse');
+  });
+
+  it('are normalized and must contain the rule’s "from"', () => {
+    expect(normalizeRule({ from: 'TH', to: 'Þ', except: [' LightHouse ', 'lighthouse', ''], keepBoth: true })).toEqual({
+      from: 'th',
+      to: 'þ',
+      except: ['lighthouse'],
+      keepBoth: true,
+    });
+    expect(normalizeRule({ from: 'th', to: 'þ', except: [], keepBoth: true })).toEqual({ from: 'th', to: 'þ' });
+    expect(ruleProblems([thorn(['house'])])[0]!.message).toMatch(/must contain “th”/);
+  });
+
+  it('show up in the description', () => {
+    expect(describeRules([thorn(['a-th', 'b-th'], true)])).toBe('th → þ (2 exceptions, both kept)');
+  });
+});
+
+describe('keep both', () => {
+  it('gives an excepted word both spellings, the exception first', () => {
+    expect(applyRulesAll('lighthouse', [thorn(['lighthouse'], true)])).toEqual(['lighthouse', 'lighþouse']);
+    expect(applyRulesAll('the', [thorn(['lighthouse'], true)])).toEqual(['þe']);
+  });
+
+  it('adds both spellings to the list with the full count', () => {
+    const result = transformWordList(list('the 10\nlighthouse 4'), [thorn(['lighthouse'], true)]);
+    expect(result.list).toEqual({ words: ['þe', 'lighthouse', 'lighþouse'], counts: [10, 4, 4] });
+    expect(result.excepted).toBe(1);
+    expect(result.extraSpellings).toBe(1);
+    expect(result.merged).toBe(0);
+  });
+
+  it('without keep both, only the exception spelling is kept', () => {
+    const result = transformWordList(list('the 10\nlighthouse 4'), [thorn(['lighthouse'])]);
+    expect(result.list.words).toEqual(['þe', 'lighthouse']);
+    expect(result.excepted).toBe(1);
+    expect(result.extraSpellings).toBe(0);
+  });
+});
+
+describe('suggestExceptions', () => {
+  const words = list(
+    ['the 900', 'light 500', 'house 400', 'fat 300', 'her 290', 'pot 200', 'hole 150', 'father 120',
+     'lighthouse 50', 'pothole 20', 'other 10', 'courthouse 5', 'court 100'].join('\n'),
+  );
+
+  it('finds words that split inside "th" into two common words', () => {
+    const { likely, possible } = suggestExceptions(words, thorn());
+    expect(likely.map((s) => s.word)).toEqual(['lighthouse', 'courthouse']);
+    expect(likely[0]!.parts).toEqual(['light', 'house']);
+    expect(possible.map((s) => s.word)).toEqual(['father', 'pothole']);
+  });
+
+  it('respects the common-word cut-off and skips words already excepted', () => {
+    // Only the 8 most common words count, so "court" doesn't; lighthouse is already excepted.
+    const result = suggestExceptions(words, thorn(['lighthouse']), { commonWords: 8 });
+    expect(result.likely).toEqual([]);
+    expect(result.possible.map((s) => s.word)).toEqual(['father', 'pothole']);
   });
 });

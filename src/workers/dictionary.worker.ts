@@ -8,7 +8,7 @@
 import { db } from '../db/db.ts';
 import { dictionaryFrequencies } from '../core/frequency.ts';
 import { buildPatternIndex, matchWord, type MatchResult, type PatternIndex } from '../core/patterns.ts';
-import { transformWordList, type Rule } from '../core/substitutions.ts';
+import { suggestExceptions, transformWordList, type Rule } from '../core/substitutions.ts';
 import {
   parseWordList,
   serializeWordList,
@@ -128,7 +128,7 @@ async function getBase(requestId: number, source: BaseSource): Promise<LoadedBas
 }
 
 function applyRulesTo(requestId: number, list: WordList, rules: Rule[]) {
-  if (rules.length === 0) return { list, changed: 0, merged: 0, dropped: 0, examples: [] };
+  if (rules.length === 0) return { list, changed: 0, excepted: 0, extraSpellings: 0, merged: 0, dropped: 0, examples: [] };
   post({ type: 'progress', requestId, phase: 'transform' });
   return transformWordList(list, rules);
 }
@@ -190,12 +190,24 @@ async function preview({ requestId, base: source, rules }: Extract<ToWorker, { t
     requestId,
     words: result.list.words.length,
     changed: result.changed,
+    excepted: result.excepted,
+    extraSpellings: result.extraSpellings,
     merged: result.merged,
     dropped: result.dropped,
     letters: wordListLetters(result.list.words),
     examples: result.examples,
     ms: Math.round(performance.now() - start),
   });
+}
+
+async function suggest({ requestId, base: source, rules }: Extract<ToWorker, { type: 'suggest' }>) {
+  const start = performance.now();
+  const rule = rules[rules.length - 1];
+  if (!rule) throw new Error('No rule to suggest exceptions for');
+  const base = await getBase(requestId, source);
+  const { list } = applyRulesTo(requestId, base.list, rules.slice(0, -1));
+  const { likely, possible } = suggestExceptions(list, rule);
+  post({ type: 'suggestions', requestId, likely, possible, ms: Math.round(performance.now() - start) });
 }
 
 async function exportList({ requestId, spec }: Extract<ToWorker, { type: 'export' }>) {
@@ -219,6 +231,8 @@ async function handle(message: ToWorker) {
       return preview(message);
     case 'export':
       return exportList(message);
+    case 'suggest':
+      return suggest(message);
   }
 }
 

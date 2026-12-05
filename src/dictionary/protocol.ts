@@ -2,7 +2,7 @@
 import type { DictionaryFrequencies } from '../core/frequency.ts';
 import type { Key } from '../core/key.ts';
 import type { MatchResult, WordShape } from '../core/patterns.ts';
-import type { Rule } from '../core/substitutions.ts';
+import type { Rule, Suggestion } from '../core/substitutions.ts';
 import type { DictionaryInfo } from '../core/wordlist.ts';
 
 /** A base word list, where to download it, and where it may be cached. */
@@ -33,6 +33,13 @@ export type ToWorker =
       limit: number;
     }
   | { type: 'preview'; requestId: number; base: BaseSource; rules: Rule[] }
+  | {
+      type: 'suggest';
+      requestId: number;
+      base: BaseSource;
+      /** The rules so far; suggestions are for the last one, after the others have been applied. */
+      rules: Rule[];
+    }
   | { type: 'export'; requestId: number; spec: DictionarySpec };
 
 export type LoadPhase = 'cache' | 'download' | 'parse' | 'transform' | 'index';
@@ -70,6 +77,8 @@ export type FromWorker =
       requestId: number;
       words: number;
       changed: number;
+      excepted: number;
+      extraSpellings: number;
       merged: number;
       dropped: number;
       letters: string[];
@@ -77,4 +86,5 @@ export type FromWorker =
       ms: number;
     }
   | { type: 'exported'; requestId: number; text: string }
+  | { type: 'suggestions'; requestId: number; likely: Suggestion[]; possible: Suggestion[]; ms: number }
   | { type: 'error'; requestId: number; message: string };
