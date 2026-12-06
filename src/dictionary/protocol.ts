@@ -2,6 +2,7 @@
 import type { DictionaryFrequencies } from '../core/frequency.ts';
 import type { Key } from '../core/key.ts';
 import type { MatchResult, WordShape } from '../core/patterns.ts';
+import type { DecodedSolution, DecodePass, SolverSolution } from '../core/solver.ts';
 import type { Rule, Suggestion } from '../core/substitutions.ts';
 import type { DictionaryInfo } from '../core/wordlist.ts';
 
@@ -40,7 +41,23 @@ export type ToWorker =
       /** The rules so far; suggestions are for the last one, after the others have been applied. */
       rules: Rule[];
     }
-  | { type: 'export'; requestId: number; spec: DictionarySpec };
+  | { type: 'export'; requestId: number; spec: DictionarySpec }
+  | {
+      type: 'decode';
+      requestId: number;
+      dictionaryId: string;
+      shapes: WordShape[];
+      /** Guesses to start from (kept as they are). */
+      key: Key;
+      /** Matches tried per word, most frequent first. */
+      maxCandidates: number;
+      timeLimitMs: number;
+    }
+  /** Stops the decode started by request `target`; it then replies with what it found. No reply of its own. */
+  | { type: 'cancelDecode'; requestId: number; target: number };
+
+/** Why decoding ended. */
+export type DecodeEnd = 'done' | 'time' | 'cancelled';
 
 export type LoadPhase = 'cache' | 'download' | 'parse' | 'transform' | 'index';
 
@@ -87,4 +104,25 @@ export type FromWorker =
     }
   | { type: 'exported'; requestId: number; text: string }
   | { type: 'suggestions'; requestId: number; likely: Suggestion[]; possible: Suggestion[]; ms: number }
+  | {
+      type: 'decodeProgress';
+      requestId: number;
+      steps: number;
+      pass: DecodePass;
+      passes: number;
+      ms: number;
+    }
+  | {
+      type: 'decoded';
+      requestId: number;
+      /** Most likely first. */
+      solutions: DecodedSolution[];
+      /** Best near-solutions, for when there are no solutions. */
+      partials: SolverSolution[];
+      /** Cipher words no dictionary word fits at all (given the starting guesses). */
+      unknown: string[];
+      steps: number;
+      end: DecodeEnd;
+      ms: number;
+    }
   | { type: 'error'; requestId: number; message: string };

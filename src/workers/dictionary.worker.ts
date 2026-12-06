@@ -8,6 +8,7 @@
 import { db } from '../db/db.ts';
 import { dictionaryFrequencies } from '../core/frequency.ts';
 import { buildPatternIndex, matchWord, type MatchResult, type PatternIndex } from '../core/patterns.ts';
+import { Decoder } from '../core/solver.ts';
 import { suggestExceptions, transformWordList, type Rule } from '../core/substitutions.ts';
 import {
   parseWordList,
@@ -216,6 +217,56 @@ async function exportList({ requestId, spec }: Extract<ToWorker, { type: 'export
   post({ type: 'exported', requestId, text: serializeWordList(list) });
 }
 
+// ---- Decoding --------------------------------------------------------------
+
+/** Decodes asked to stop (by request id). */
+const cancelled = new Set<number>();
+
+/** Lets queued messages (a cancel, live match requests) run between slices. */
+const yieldToMessages = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+async function decode({ requestId, dictionaryId, shapes, key, maxCandidates, timeLimitMs }: Extract<ToWorker, { type: 'decode' }>) {
+  const dictionary = loaded.get(dictionaryId);
+  if (!dictionary) throw new Error('That dictionary isn’t loaded');
+  const start = performance.now();
+  const unknown = shapes.filter((s) => matchWord(dictionary.index, s, key, 0).count === 0).map((s) => s.id);
+  const decoder = new Decoder(dictionary.index, shapes, key, { maxCandidates });
+  let end: 'done' | 'time' | 'cancelled' = 'done';
+  let lastReport = 0;
+  while (!decoder.run(200)) {
+    const now = performance.now();
+    if (cancelled.has(requestId)) end = 'cancelled';
+    else if (now - start > timeLimitMs) end = 'time';
+    if (end !== 'done') {
+      decoder.stop();
+      break;
+    }
+    if (now - lastReport > 150) {
+      lastReport = now;
+      post({
+        type: 'decodeProgress',
+        requestId,
+        steps: decoder.steps,
+        pass: decoder.pass,
+        passes: decoder.passes.length,
+        ms: Math.round(now - start),
+      });
+    }
+    await yieldToMessages();
+  }
+  cancelled.delete(requestId);
+  post({
+    type: 'decoded',
+    requestId,
+    solutions: decoder.solutions.slice(0, 10),
+    partials: decoder.partials(),
+    unknown,
+    steps: decoder.steps,
+    end,
+    ms: Math.round(performance.now() - start),
+  });
+}
+
 // ---- Messages --------------------------------------------------------------
 
 const fail = (requestId: number, error: unknown) =>
@@ -233,6 +284,11 @@ async function handle(message: ToWorker) {
       return exportList(message);
     case 'suggest':
       return suggest(message);
+    case 'decode':
+      return decode(message);
+    case 'cancelDecode':
+      cancelled.add(message.target);
+      return;
   }
 }
 

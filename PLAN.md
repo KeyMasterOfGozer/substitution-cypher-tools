@@ -150,7 +150,23 @@ This lets the user try out a guess without first undoing an earlier one. Blockin
   - Keyword keys: the keyword (repeats dropped) then the rest of the alphabet, as the cipher or the plain alphabet, filled in as one undoable step.
   - Practice puzzles: encrypt any text with a random key (optionally with no letter standing for itself) or a keyword, then load it as the puzzle.
 
-Automatic solvers are out of scope for now.
+### Automatic decoding (milestone 11)
+
+The method a person uses with the match counts, done by the computer:
+
+1. Take the unsolved cipher word with the fewest matching dictionary words.
+2. Try its matches, most common first. After each try, narrow every other word's matches; if any word is left with none, the try fails and the next match is tried.
+3. Otherwise move on to the next word with the fewest matches. When every match for a word fails, back up to the previous word and try its next match.
+
+- **Built:** `src/core/solver.ts` has two parts:
+  - **`Solver`:** one search over private copies of the key, so the puzzle and its undo history are untouched. Each word keeps its own shrinking match list, and only the new guesses are checked after each try. It branches on at most the first N matches of a word (default 100; 25–250 can be chosen), but the "left with none" test always uses the full count. It runs in slices, so the worker yields between them, a Stop request gets through, and live matching keeps working. Time limit: 30 seconds.
+  - **`Decoder`:** runs the search in passes. The full 455k list is full of rare junk ("byutv", "wir"), so the first pass uses only the 20,000 most common words, then 100,000, then all of them. After that, one unknown word (a name) is allowed. A pass with a bigger list and a pass with one more unknown word count as the same level. Passes in a level run side by side and are compared on one score: the sum of log₂ ranks, plus 17 for each unknown word, so common words plus one name beat every word known but some of them junk. After its first solution, a pass keeps looking for up to 2,000 more tries and ranks what it finds.
+  - **Results:** the most likely solution is filled in as one undoable step, with alternatives below ("Use this"). If nothing fits, it shows the best near-solutions instead: the points where a try failed, with any word that had only one match left filled in. Words that no dictionary word fits at all are listed.
+  - **Measured on the 455k English list:** sample puzzles decode in 1–500 ms, and names such as Zebulon and Philomena come out right.
+  - **Limits:**
+    - Words with the same letter pattern can't be told apart without context (dog/god, wet/met), so the most common one wins and the other is in the alternatives.
+    - Very short texts are ambiguous.
+    - Several names in a short text leave too few letters pinned down, so the result can be junk; the near-solutions are the better guide then.
 
 ## Technical approach
 
@@ -215,6 +231,10 @@ substitution-cypher-tools/
 8. **Word matching** (done): pattern index, per-word match counts, match list on click (a badge under each word opens it).
 9. **Substitutions** (done): rule sets, generated variants (English with Þ, with Ŋ), the dictionary manager, setting the workspace alphabet from the selected dictionary.
 10. **Analysis and polish** (done): frequency analysis, export/import, puzzle tools, mobile layout, accessibility.
+
+**Part 3: automatic decoding**
+
+11. **Decode button** (done): word-level backtracking search with common words first, the best solution filled in, alternatives listed, and near-solutions when nothing fits.
 
 ## Open questions
 

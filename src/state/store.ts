@@ -51,6 +51,8 @@ interface PuzzleState extends Snapshot {
    * current alphabet.
    */
   loadPuzzle: (puzzle: { cipherText: string; key?: Key; alphabet?: readonly string[] }) => void;
+  /** Replaces every guess with `key` as one undoable step (e.g. a decoded solution). */
+  applyKey: (key: Key) => void;
   /** Clears every guess. Undoable. */
   resetKey: () => void;
   undo: () => void;
@@ -162,6 +164,13 @@ export const usePuzzle = create<PuzzleState>()(
           const changes = commit(state, cipherText, keepGuessesFor(key, parseCiphertext(cipherText).cipherLetters));
           // commit skips an identical text and key; still apply the alphabet.
           return { ...changes, alphabet: nextAlphabet };
+        }),
+      applyKey: (key) =>
+        set((state) => {
+          let alphabet = state.alphabet;
+          for (const plain of Object.values(key)) alphabet = addLetters(alphabet, plain);
+          const next = keepGuessesFor(key, state.parsed.cipherLetters);
+          return { ...commit(state, state.cipherText, next), alphabet };
         }),
       resetKey: () =>
         set((state) => (Object.keys(state.key).length === 0 ? {} : commit(state, state.cipherText, EMPTY_KEY))),
