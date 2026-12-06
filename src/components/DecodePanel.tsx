@@ -163,6 +163,13 @@ export function DecodePanel() {
               Decoded in {seconds(result.ms)} ({result.steps.toLocaleString()} tries). The most likely solution is
               filled in; Undo takes it back. {endNote}
             </p>
+            {result.solutions[0]!.pass.maxRank === Infinity && (
+              <p className="text-xs text-amber-700 dark:text-amber-300">
+                This needed rare words, so check that it reads right. If it doesn’t, the puzzle may not be written the
+                way this dictionary spells words (for example þ for th); try another dictionary, or fill in a few
+                letters you’re sure of and decode again from your guesses.
+              </p>
+            )}
             <Folded
               more="Other possible solutions"
               items={result.solutions.map((s, i) => (
