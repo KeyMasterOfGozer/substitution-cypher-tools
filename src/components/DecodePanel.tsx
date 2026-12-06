@@ -211,8 +211,8 @@ export function DecodePanel() {
           <p className="text-xs text-amber-700 dark:text-amber-300">
             No dictionary word fits {result.unknown.length === 1 ? 'this word' : 'these words'}
             {state.keepGuesses && hasGuesses ? ' with your guesses' : ''}:{' '}
-            <span className="font-mono">{result.unknown.join(', ')}</span>. Names and missing words are allowed up to
-            one per solution.
+            <span className="font-mono">{result.unknown.join(', ')}</span>. They’re probably names or missing words, so
+            they’re left out of the search and don’t count against the one unknown word a solution may have.
           </p>
         )}
       </div>
