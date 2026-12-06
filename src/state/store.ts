@@ -30,6 +30,8 @@ interface PuzzleState extends Snapshot {
   conflicted: ReadonlySet<string>;
   /** `letterIndex` of the solution box that has focus (or last had it); null when none. */
   focusedIndex: number | null;
+  /** Cipher letter of the focused Key entry; null when none. */
+  focusedKeyCipher: string | null;
   history: History<Snapshot>;
 
   /**
@@ -54,6 +56,7 @@ interface PuzzleState extends Snapshot {
   undo: () => void;
   redo: () => void;
   setFocusedIndex: (index: number | null) => void;
+  setFocusedKeyCipher: (cipher: string | null) => void;
   addToAlphabet: (letters: string) => void;
   removeFromAlphabet: (letter: string) => void;
   resetAlphabet: () => void;
@@ -76,7 +79,7 @@ function commit(state: PuzzleState, cipherText: string, key: Key): Partial<Puzzl
   return {
     ...derive(cipherText, key, state),
     history: record(state.history, { cipherText: state.cipherText, key: state.key }),
-    ...(textChanged ? { focusedIndex: null } : {}),
+    ...(textChanged ? { focusedIndex: null, focusedKeyCipher: null } : {}),
   };
 }
 
@@ -85,7 +88,7 @@ function restore(state: PuzzleState, snapshot: Snapshot, history: History<Snapsh
   return {
     ...derive(snapshot.cipherText, snapshot.key, state),
     history,
-    ...(snapshot.cipherText !== state.cipherText ? { focusedIndex: null } : {}),
+    ...(snapshot.cipherText !== state.cipherText ? { focusedIndex: null, focusedKeyCipher: null } : {}),
   };
 }
 
@@ -121,6 +124,7 @@ export const usePuzzle = create<PuzzleState>()(
       ...derive('', EMPTY_KEY),
       alphabet: DEFAULT_ALPHABET,
       focusedIndex: null,
+      focusedKeyCipher: null,
       history: EMPTY_HISTORY,
 
       loadCipherText: (text) =>
@@ -172,6 +176,7 @@ export const usePuzzle = create<PuzzleState>()(
           return step ? restore(state, step.state, step.history) : {};
         }),
       setFocusedIndex: (index) => set({ focusedIndex: index }),
+      setFocusedKeyCipher: (cipher) => set({ focusedKeyCipher: cipher }),
       addToAlphabet: (letters) => set((state) => ({ alphabet: addLetters(state.alphabet, letters) })),
       removeFromAlphabet: (letter) => set((state) => ({ alphabet: removeLetter(state.alphabet, letter) })),
       resetAlphabet: () => set({ alphabet: DEFAULT_ALPHABET }),
@@ -197,7 +202,8 @@ export const usePuzzle = create<PuzzleState>()(
   ),
 );
 
-/** The cipher letter of the focused box, or null. */
+/** The cipher letter of the focused puzzle box or Key entry, or null. */
 export function selectFocusedCipher(state: PuzzleState): string | null {
-  return state.focusedIndex === null ? null : (state.parsed.letterCiphers[state.focusedIndex] ?? null);
+  if (state.focusedIndex !== null) return state.parsed.letterCiphers[state.focusedIndex] ?? null;
+  return state.focusedKeyCipher;
 }

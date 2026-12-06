@@ -16,6 +16,7 @@ function KeyEntry({ cipher, count, share }: { cipher: string; count: number; sha
   const isFocused = usePuzzle((s) => selectFocusedCipher(s) === cipher);
   const setGuess = usePuzzle((s) => s.setGuess);
   const clearGuess = usePuzzle((s) => s.clearGuess);
+  const setFocusedKeyCipher = usePuzzle((s) => s.setFocusedKeyCipher);
 
   return (
     <label
@@ -44,7 +45,14 @@ function KeyEntry({ cipher, count, share }: { cipher: string; count: number; sha
             clearGuess(cipher);
           }
         }}
-        onFocus={(e) => e.target.select()}
+        onFocus={(e) => {
+          setFocusedKeyCipher(cipher);
+          e.target.select();
+        }}
+        onBlur={() => {
+          // Clear only our own letter, in case another entry has already set its own.
+          if (usePuzzle.getState().focusedKeyCipher === cipher) setFocusedKeyCipher(null);
+        }}
         onClick={(e) => e.currentTarget.select()}
         autoComplete="off"
         autoCorrect="off"
