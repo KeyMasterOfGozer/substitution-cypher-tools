@@ -58,13 +58,25 @@ describe('Solver', () => {
     expect(pairs).toEqual(['CH', 'CB']);
   });
 
-  it('counts words with no match at all as unknown words, and reports them', () => {
-    const strict = new Solver(index, shapes('XYZ WYZ QQQQ'), {});
-    expect(strict.skipped).toEqual(['QQQQ']);
-    expect(solve(strict)).toBe('exhausted');
-    const lenient = new Solver(index, shapes('XYZ WYZ QQQQ'), {}, { allowMisses: 1 });
+  it('leaves out words with no match at all, and reports them', () => {
+    const solver = new Solver(index, shapes('XYZ WYZ QQQQ'), {});
+    expect(solver.skipped).toEqual(['QQQQ']);
+    expect(solve(solver)).toBe('solved');
+    expect(solver.solution!.unmatched).toEqual(['QQQQ']);
+  });
+
+  it('counts a word only rarer words fit against the allowance', () => {
+    // With the 4 most common words, "dog" (rank 5) is out of reach, so VUT needs the allowance.
+    expect(solve(new Solver(index, shapes('XYZ WYZ VUT'), {}, { maxRank: 4 }))).toBe('exhausted');
+    const lenient = new Solver(index, shapes('XYZ WYZ VUT'), {}, { maxRank: 4, allowMisses: 1 });
     expect(solve(lenient)).toBe('solved');
-    expect(lenient.solution!.unmatched).toEqual(['QQQQ']);
+    expect(lenient.solution!.unmatched).toHaveLength(1);
+  });
+
+  it('stops a slice at the deadline after at least one try', () => {
+    const solver = new Solver(index, shapes('XYZ WYZ'), {});
+    expect(solver.run(1000, 0)).toBe('running');
+    expect(solver.steps).toBe(1);
   });
 
   it('can be limited to the most common words', () => {
@@ -92,7 +104,6 @@ describe('Solver', () => {
     expect(solver.solution!.solvedWords).toBe(2);
     expect(distinct(Object.values(solver.solution!.key))).toBe(true);
   });
-
 
   it('stops when the step budget runs out, and carries on later', () => {
     const solver = new Solver(index, shapes('XYZ WYZ'), {});
@@ -124,23 +135,23 @@ describe('Decoder', () => {
 
   it('only allows an unknown word when nothing fits every word', () => {
     // "the" fits XYZ if WYZ may be unknown, but "cat hat" fits both.
-    const decoder = decode(new Decoder(index, shapes('XYZ WYZ'), {}, { tiers: [Infinity], maxMisses: 1 }));
+    const decoder = decode(new Decoder(index, shapes('XYZ WYZ'), {}, { tiers: [Infinity], maxMisses: 1, extraLevels: 0 }));
     expect(decoder.solutions[0]!.unmatched).toEqual([]);
     expect(decoder.solutions.every((s) => s.unmatched.length === 0)).toBe(true);
   });
 
   it('tries the most common words first, then bigger lists', () => {
     const small = decode(new Decoder(index, shapes('XYZ WYZ'), {}, { tiers: [4, Infinity], maxMisses: 0 }));
-    expect(small.pass.maxRank).toBe(4);
+    expect(small.solutions[0]!.pass.maxRank).toBe(4);
     expect(small.solutions[0]!.key).toEqual({ X: 'C', Y: 'A', Z: 'T', W: 'H' });
     // Three -at words need "bat", which isn't among the 4 most common.
     const big = decode(new Decoder(index, shapes('XYZ WYZ VYZ'), {}, { tiers: [4, Infinity], maxMisses: 0 }));
-    expect(big.pass.maxRank).toBe(Infinity);
+    expect(big.solutions[0]!.pass.maxRank).toBe(Infinity);
     expect(big.solutions.length).toBeGreaterThan(0);
   });
 
   it('keeps looking after the first solution and ranks them most common first', () => {
-    const decoder = decode(new Decoder(index, shapes('XYZ WYZ'), {}, { tiers: [Infinity], extraSteps: 1000 }));
+    const decoder = decode(new Decoder(index, shapes('XYZ WYZ'), {}, { tiers: [Infinity], maxMisses: 0, extraSteps: 1000 }));
     // cat/hat/bat in either order.
     expect(decoder.solutions).toHaveLength(6);
     const scores = decoder.solutions.map((s) => s.score);
@@ -165,5 +176,21 @@ describe('Decoder', () => {
       '2:100/1',
       '3:Infinity/1',
     ]);
+  });
+
+  it('runs one more level after the first that finds solutions, and ranks them together', () => {
+    const shapesXW = shapes('XYZ WYZ');
+    const strict = decode(new Decoder(index, shapesXW, {}, { tiers: [4, Infinity], maxMisses: 0, extraLevels: 0 }));
+    expect(strict.solutions.every((s) => s.pass.maxRank === 4)).toBe(true);
+    const wider = decode(new Decoder(index, shapesXW, {}, { tiers: [4, Infinity], maxMisses: 0 }));
+    expect(wider.solutions.some((s) => s.pass.maxRank === Infinity)).toBe(true);
+    // The most common words still come first.
+    expect(wider.solutions[0]!.key).toEqual({ X: 'C', Y: 'A', Z: 'T', W: 'H' });
+    const scores = wider.solutions.map((s) => s.score);
+    expect(scores).toEqual([...scores].sort((a, b) => a - b));
+    // The wider pass finds cat/hat again, but each solution is listed once, from the first pass.
+    const keys = wider.solutions.map((s) => JSON.stringify(s.key));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(wider.solutions[0]!.pass.maxRank).toBe(4);
   });
 });

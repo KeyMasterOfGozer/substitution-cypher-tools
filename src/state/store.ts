@@ -170,7 +170,10 @@ export const usePuzzle = create<PuzzleState>()(
           let alphabet = state.alphabet;
           for (const plain of Object.values(key)) alphabet = addLetters(alphabet, plain);
           const next = keepGuessesFor(key, state.parsed.cipherLetters);
-          return { ...commit(state, state.cipherText, next), alphabet };
+          const same =
+            Object.keys(next).length === Object.keys(state.key).length &&
+            Object.entries(next).every(([c, p]) => state.key[c] === p);
+          return { ...(same ? {} : commit(state, state.cipherText, next)), alphabet };
         }),
       resetKey: () =>
         set((state) => (Object.keys(state.key).length === 0 ? {} : commit(state, state.cipherText, EMPTY_KEY))),

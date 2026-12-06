@@ -35,6 +35,22 @@ interface DecodeState {
 
 let cancelRunning: (() => void) | null = null;
 
+/**
+ * What the last run started from, and the key objects decoding filled in
+ * (the best solution, or one picked with "Use this"). While the guesses are
+ * still one of those, "my guesses" means what that run started from, not the
+ * decoder's own answer, so decoding again gives the same choices. Any edit
+ * makes a new key object, so edited guesses are kept as the user's.
+ */
+let lastRun: { text: string; start: Key; filled: WeakSet<Key> } | null = null;
+
+/** Replaces the guesses with a decoded solution, remembering it came from decoding. */
+export function applySolution(key: Key) {
+  const puzzle = usePuzzle.getState();
+  puzzle.applyKey(key);
+  lastRun?.filled.add(usePuzzle.getState().key);
+}
+
 /** Why decoding can't start right now, or null if it can. */
 export function decodeBlocker(): string | null {
   const dictionary = useDictionary.getState().status;
@@ -69,7 +85,8 @@ export const useDecode = create<DecodeState>()((set, get) => ({
     if (status.state !== 'ready') return;
     const dictionaryId = status.result.id;
     const { parsed, cipherText, key: current } = usePuzzle.getState();
-    const startKey: Key = get().keepGuesses ? current : {};
+    let startKey: Key = get().keepGuesses ? current : {};
+    if (get().keepGuesses && lastRun?.text === cipherText && lastRun.filled.has(current)) startKey = lastRun.start;
     set({
       open: true,
       running: true,
@@ -98,10 +115,11 @@ export const useDecode = create<DecodeState>()((set, get) => ({
       .then((outcome) => {
         if (cancelRunning !== cancel) return; // a newer run took over
         set({ running: false, result: outcome });
+        lastRun = { text: cipherText, start: startKey, filled: new WeakSet() };
         // Fill in the best solution, unless the puzzle changed meanwhile (that stays the user's).
         const puzzle = usePuzzle.getState();
         const best = outcome.solutions[0];
-        if (best && puzzle.cipherText === cipherText && puzzle.key === current) puzzle.applyKey(best.key);
+        if (best && puzzle.cipherText === cipherText && puzzle.key === current) applySolution(best.key);
       })
       .catch((error: unknown) => {
         if (cancelRunning !== cancel) return;

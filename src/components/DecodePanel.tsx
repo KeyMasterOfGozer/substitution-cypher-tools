@@ -2,7 +2,7 @@ import { useId } from 'react';
 import type { Key } from '../core/key.ts';
 import { plaintextOf } from '../core/puzzle.ts';
 import type { DecodePass, SolverSolution } from '../core/solver.ts';
-import { MAX_CANDIDATE_CHOICES, useDecode } from '../state/decode.ts';
+import { MAX_CANDIDATE_CHOICES, useDecode, applySolution } from '../state/decode.ts';
 import { useDictionary } from '../state/dictionary.ts';
 import { usePuzzle } from '../state/store.ts';
 import { BUTTON } from './ui.ts';
@@ -46,7 +46,6 @@ function Folded({ items, shown = 3, more }: { items: React.ReactNode[]; shown?: 
 function Candidate({ solution, note }: { solution: SolverSolution; note: string }) {
   const parsed = usePuzzle((s) => s.parsed);
   const inUse = usePuzzle((s) => sameKey(s.key, solution.key));
-  const applyKey = usePuzzle((s) => s.applyKey);
   return (
     <li className="flex flex-col gap-2 rounded-md border border-slate-200 p-3 sm:flex-row sm:items-start dark:border-slate-700">
       <div className="min-w-0 flex-1 space-y-1">
@@ -57,7 +56,7 @@ function Candidate({ solution, note }: { solution: SolverSolution; note: string 
         type="button"
         className={`${BUTTON} shrink-0 self-start`}
         disabled={inUse}
-        onClick={() => applyKey(solution.key)}
+        onClick={() => applySolution(solution.key)}
         title="Replace your guesses with this (Undo takes it back)"
       >
         {inUse ? 'In use' : 'Use this'}

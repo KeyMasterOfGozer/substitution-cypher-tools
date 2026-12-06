@@ -233,7 +233,8 @@ async function decode({ requestId, dictionaryId, shapes, key, maxCandidates, tim
   const decoder = new Decoder(dictionary.index, shapes, key, { maxCandidates });
   let end: 'done' | 'time' | 'cancelled' = 'done';
   let lastReport = 0;
-  while (!decoder.run(200)) {
+  // Slices of about 40 ms, so a Stop request and live match updates get through.
+  while (!decoder.run(Infinity, performance.now() + 40)) {
     const now = performance.now();
     if (cancelled.has(requestId)) end = 'cancelled';
     else if (now - start > timeLimitMs) end = 'time';
