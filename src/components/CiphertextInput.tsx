@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { useGame } from '../state/game.ts';
 import { usePuzzle } from '../state/store.ts';
 import { BUTTON } from './ui.ts';
 
@@ -37,6 +38,7 @@ export function CiphertextInput({ value, onChange }: Props) {
     setMessage(hasWorkspace ? 'Started a new puzzle. Undo brings the old one back.' : '');
   };
   const keepGuesses = () => {
+    useGame.getState().carryRound(current, value);
     loadCipherText(value);
     setMessage('Updated the text and kept your guesses.');
   };

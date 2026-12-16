@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { findConflicts, type Key } from '../core/key.ts';
 import { decodeWords, type DecodeProgress, type DecodeResult } from '../dictionary/client.ts';
 import { useDictionary } from './dictionary.ts';
+import { useGame } from './game.ts';
 import { distinctShapes } from './matches.ts';
 import { usePuzzle } from './store.ts';
 
@@ -53,8 +54,9 @@ export function applySolution(key: Key) {
 
 /** Why decoding can't start right now, or null if it can. */
 export function decodeBlocker(): string | null {
+  if (useGame.getState().enabled) return 'Decode is off in game mode.';
   const dictionary = useDictionary.getState().status;
-  if (dictionary.state !== 'ready') return 'Choose a dictionary first (in the Dictionary section below).';
+  if (dictionary.state !== 'ready') return 'Choose a dictionary first (under Configuration, at the top).';
   const { parsed, key } = usePuzzle.getState();
   if (parsed.letterCount === 0) return 'Build a workspace first.';
   if (findConflicts(key).length > 0) return 'Two cipher letters share a guess; fix that first.';
@@ -115,6 +117,8 @@ export const useDecode = create<DecodeState>()((set, get) => ({
       .then((outcome) => {
         if (cancelRunning !== cancel) return; // a newer run took over
         set({ running: false, result: outcome });
+        // The answer (or a near one) is on screen now, so this puzzle no longer scores in game mode.
+        if (outcome.solutions.length > 0 || outcome.partials.length > 0) useGame.getState().markDecoded(cipherText);
         lastRun = { text: cipherText, start: startKey, filled: new WeakSet() };
         // Fill in the best solution, unless the puzzle changed meanwhile (that stays the user's).
         const puzzle = usePuzzle.getState();
@@ -141,3 +145,8 @@ export const useDecode = create<DecodeState>()((set, get) => ({
     set({ open: false, running: false });
   },
 }));
+
+// Game mode has no decoding: turning it on stops a run and closes the panel.
+useGame.subscribe((state, prev) => {
+  if (state.enabled && !prev.enabled) useDecode.getState().close();
+});

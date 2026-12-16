@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { plaintextOf } from '../core/puzzle.ts';
 import { useDecode } from '../state/decode.ts';
 import { useDictionary } from '../state/dictionary.ts';
+import { useGame } from '../state/game.ts';
 import { usePuzzle } from '../state/store.ts';
 import { copyText } from './Tools.tsx';
 import { BUTTON } from './ui.ts';
@@ -20,6 +21,7 @@ export function Toolbar() {
   const startDecode = useDecode((s) => s.start);
   const decoding = useDecode((s) => s.running);
   const noDictionary = useDictionary((s) => s.status.state !== 'ready');
+  const gameMode = useGame((s) => s.enabled);
   const hasConflicts = usePuzzle((s) => s.conflicts.length > 0);
   const [copied, setCopied] = useState<string | null>(null);
   useEffect(() => {
@@ -34,13 +36,15 @@ export function Toolbar() {
         type="button"
         className={`${BUTTON} border-teal-700 bg-teal-700 text-white hover:bg-teal-800 disabled:hover:bg-teal-700 dark:border-teal-600 dark:bg-teal-700 dark:hover:bg-teal-600 dark:disabled:hover:bg-teal-700`}
         onClick={startDecode}
-        disabled={decoding || noDictionary || hasConflicts}
+        disabled={gameMode || decoding || noDictionary || hasConflicts}
         title={
-          noDictionary
-            ? 'Choose a dictionary first'
-            : hasConflicts
-              ? 'Two cipher letters share a guess; fix that first'
-              : 'Try to solve the puzzle automatically with the dictionary'
+          gameMode
+            ? 'Decode is off in game mode'
+            : noDictionary
+              ? 'Choose a dictionary first'
+              : hasConflicts
+                ? 'Two cipher letters share a guess; fix that first'
+                : 'Try to solve the puzzle automatically with the dictionary'
         }
       >
         {decoding ? 'Decoding…' : 'Decode'}

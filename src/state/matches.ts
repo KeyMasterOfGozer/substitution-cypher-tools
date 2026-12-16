@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand';
 import type { ParsedCiphertext } from '../core/cipher.ts';
+import { EMPTY_KEY, type Key } from '../core/key.ts';
 import { shapeOfWord, type MatchResult, type WordShape } from '../core/patterns.ts';
 import { matchWords } from '../dictionary/client.ts';
 import { useDictionary } from './dictionary.ts';
@@ -15,6 +16,8 @@ export const MATCH_LIST_LIMIT = 200;
 interface MatchesState {
   /** Results by WordShape id, for the dictionary in `dictionaryId`. */
   results: Record<string, MatchResult>;
+  /** The guesses `results` are for (they arrive a moment after the puzzle's key changes). */
+  forKey: Key;
   dictionaryId: string | null;
   /** Time the last match pass took in the worker. */
   ms: number | null;
@@ -26,6 +29,7 @@ interface MatchesState {
 
 export const useMatches = create<MatchesState>()((set) => ({
   results: {},
+  forKey: EMPTY_KEY,
   dictionaryId: null,
   ms: null,
   error: null,
@@ -65,7 +69,7 @@ async function run() {
   }
   try {
     const { results, ms } = await matchWords(readyId, shapes, key, MATCH_LIST_LIMIT);
-    if (current === token) useMatches.setState({ results, dictionaryId: readyId, ms, error: null });
+    if (current === token) useMatches.setState({ results, forKey: key, dictionaryId: readyId, ms, error: null });
   } catch (error) {
     if (current === token) useMatches.setState({ error: error instanceof Error ? error.message : String(error) });
   }

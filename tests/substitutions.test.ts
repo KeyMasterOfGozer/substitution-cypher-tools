@@ -82,7 +82,7 @@ describe('transformWordList', () => {
     const { list: thorn } = transformWordList(list('the 100\nand 90\nsee 5'), [{ from: 'th', to: 'þ' }]);
     const index = buildPatternIndex(thorn.words);
     const shapeOf = (text: string) => shapeOfWord(parseCiphertext(text).lines[0]!.words[0]!.cells)!;
-    expect(matchWord(index, shapeOf('XY'), { X: 'Þ' }, 10)).toEqual({ count: 1, top: ['ÞE'] });
+    expect(matchWord(index, shapeOf('XY'), { X: 'Þ' }, 10)).toMatchObject({ count: 1, top: ['ÞE'] });
     expect(matchWord(index, shapeOf('XYZ'), { X: 'T', Y: 'H' }, 10).count).toBe(0);
   });
 });

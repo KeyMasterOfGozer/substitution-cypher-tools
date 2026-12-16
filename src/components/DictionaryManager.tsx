@@ -324,7 +324,7 @@ export function DictionaryManager() {
 
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold">Substitution variants</h3>
+      <h4 className="text-sm font-semibold">Substitution variants</h4>
       <p className="text-xs text-slate-500 dark:text-slate-400">
         A variant rewrites every word of a word list, for ciphers that use letters such as þ for “th”. Variants are made
         in your browser in about a second and saved here.

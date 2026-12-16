@@ -19,6 +19,8 @@ Live site: https://keymasterofgozer.github.io/substitution-cypher-tools/
 - Dictionary picker: an English word-frequency list, downloaded once and kept in the browser (IndexedDB), loaded in a background worker
 - Substitution variants: English with thorn (th → þ) and with thorn and eng (ng → ŋ) built in, plus your own rule sets, generated in the browser; rules can have exceptions (keep the th in lighthouse), with suggested compound words to review and an option to keep both spellings; download any list as a text file
 - Live word matching: under each cipher word, the number of dictionary words that fit its letter pattern and your guesses; click it for the most common matches, and click a match to fill in the word
+- Game mode: match counts stay hidden behind a `?` until you take a hint, and solved words earn points by length, less for each hint
+- Configuration section at the top of the page for the dictionary and game mode; it folds away once a dictionary is chosen
 - Decode button: solves the puzzle automatically from the dictionary (fewest-matches word first, most common matches first, backing up on dead ends), fills in the most likely solution as one undoable step, lists alternatives, and shows the closest tries when nothing fits; names are allowed as one unknown word
 - Save and open puzzle files (JSON), fill in the key from a keyword, and make practice puzzles by encrypting your own text
 

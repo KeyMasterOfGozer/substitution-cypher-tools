@@ -43,7 +43,11 @@ describe('matchWord', () => {
   const index = buildPatternIndex(['the', 'and', 'that', 'was', 'for', 'are', "it's", 'tee', 'see', 'þe']);
 
   it('finds all words with the same pattern when nothing is guessed', () => {
-    expect(matchWord(index, shape('XYZ'), {}, 10)).toEqual({ count: 5, top: ['THE', 'AND', 'WAS', 'FOR', 'ARE'] });
+    expect(matchWord(index, shape('XYZ'), {}, 10)).toEqual({
+      count: 5,
+      top: ['THE', 'AND', 'WAS', 'FOR', 'ARE'],
+      bestRank: 0,
+    });
   });
 
   it('respects repeated letters', () => {
@@ -74,6 +78,12 @@ describe('matchWord', () => {
   });
 
   it('limits the list but still counts everything', () => {
-    expect(matchWord(index, shape('XYZ'), {}, 2)).toEqual({ count: 5, top: ['THE', 'AND'] });
+    expect(matchWord(index, shape('XYZ'), {}, 2)).toEqual({ count: 5, top: ['THE', 'AND'], bestRank: 0 });
+  });
+
+  it('reports how common the best match is', () => {
+    expect(matchWord(index, shape('XYZ'), { X: 'F' }, 10).bestRank).toBe(4);
+    expect(matchWord(index, shape('XYZ'), { X: 'Q' }, 10).bestRank).toBeNull();
+    expect(matchWord(index, shape('XYZXYZ'), {}, 10).bestRank).toBeNull();
   });
 });

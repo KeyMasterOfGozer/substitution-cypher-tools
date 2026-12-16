@@ -102,7 +102,7 @@ export function DictionaryPanel() {
 
   return (
     <div className="space-y-2 text-sm">
-      <h2 className="text-sm font-semibold">Dictionary</h2>
+      <h3 className="text-sm font-semibold">Dictionary</h3>
       <p className="text-xs text-slate-500 dark:text-slate-400">
         A word list for counting the words each cipher word could be. It’s downloaded once and kept in this browser.
       </p>

@@ -168,6 +168,17 @@ The method a person uses with the match counts, done by the computer:
     - Very short texts are ambiguous.
     - Several names in a short text leave too few letters pinned down, so the result can be junk; the near-solutions are the better guide then.
 
+### Game mode (milestone 12)
+
+An optional mode, switched on under Configuration, that makes the match counts cost something.
+
+- **Hints:** every word's count starts as a `?`. Clicking it shows the count (first hint). Clicking the count offers the matching words (second hint), with the cost on the button. A revealed count stays live as guesses change. Nothing hidden shows in the tooltip, label or badge colour.
+- **Points:** 10 for each letter after the first (5 for a one-letter word); a repeated word counts once. Showing the count takes 20% off that word, and showing the words another 40%, so a five-letter word is worth 40, then 32, then 16. The numbers are in `SCORING` in `src/core/game.ts`.
+- **Solved:** there's no known answer, so a word is solved when it's filled in, has no conflict and reads as a dictionary word. The list has every one- and two-letter combination and 61% of the three-letter ones, so short words must also be common: the top 5,000 for two or three letters, the top 50,000 for four. Any word of five or more letters counts. One-letter, uncommon and unknown words (names) score once the puzzle is complete: every letter guessed, no conflicts, and no more than one word, or a fifth of them, missing from the dictionary. The finished message names the uncommon ones, since one could be a wrong guess.
+- **Score:** always worked out from the current guesses, so changing a guess takes its points back and nothing can be earned twice.
+- **Hints aren't refunded:** they're saved per puzzle text (the last 20 puzzles), apart from the undo history. Undo, reloading and turning the mode off and on keep them; *Start over* clears them along with the guesses, and can't be undone (undo would bring the guesses back without their hints). Fixing a typo in the ciphertext keeps them too.
+- **Decode** is off in game mode, and a puzzle that has been decoded doesn't score until it's started over. Looking at the counts with game mode off isn't tracked.
+
 ## Technical approach
 
 - **Hosting:** GitHub Pages from a public repo. A GitHub Actions workflow (GitHub's standard Pages workflow) builds the site and publishes it on every push to `main`, free for public repos. Vite's `base` is set to `/substitution-cypher-tools/` for the Pages URL. Hosting only serves the static files, so the ciphertext still never leaves the browser.
@@ -235,6 +246,10 @@ substitution-cypher-tools/
 **Part 3: automatic decoding**
 
 11. **Decode button** (done): word-level backtracking search with common words first, the best solution filled in, alternatives listed, and near-solutions when nothing fits.
+
+**Part 4: game**
+
+12. **Game mode** (done): hidden match counts, hints that cost points, a score by word length, and the Configuration section at the top of the page.
 
 ## Open questions
 

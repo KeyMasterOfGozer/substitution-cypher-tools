@@ -55,6 +55,11 @@ interface PuzzleState extends Snapshot {
   applyKey: (key: Key) => void;
   /** Clears every guess. Undoable. */
   resetKey: () => void;
+  /**
+   * Clears every guess for good: undo can't bring back this text's guesses,
+   * only earlier puzzles. For starting a game round over.
+   */
+  restartPuzzle: () => void;
   undo: () => void;
   redo: () => void;
   setFocusedIndex: (index: number | null) => void;
@@ -177,6 +182,11 @@ export const usePuzzle = create<PuzzleState>()(
         }),
       resetKey: () =>
         set((state) => (Object.keys(state.key).length === 0 ? {} : commit(state, state.cipherText, EMPTY_KEY))),
+      restartPuzzle: () =>
+        set((state) => ({
+          ...derive(state.cipherText, EMPTY_KEY, state),
+          history: { past: state.history.past.filter((s) => s.cipherText !== state.cipherText), future: [] },
+        })),
       undo: () =>
         set((state) => {
           const step = undo(state.history, { cipherText: state.cipherText, key: state.key });

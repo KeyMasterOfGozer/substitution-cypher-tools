@@ -96,7 +96,7 @@ function DictionaryLetters() {
       <p className="text-xs text-slate-500 dark:text-slate-400">
         {status.state === 'loading'
           ? 'Loading the dictionary’s letter frequencies…'
-          : 'Choose a dictionary below to compare with its letter frequencies.'}
+          : 'Choose a dictionary under Configuration to compare with its letter frequencies.'}
       </p>
     );
   }

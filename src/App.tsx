@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useDictionary } from './state/dictionary.ts';
+import { useGame } from './state/game.ts';
 import { startMatching } from './state/matches.ts';
 import { usePuzzle } from './state/store.ts';
 import { CiphertextInput } from './components/CiphertextInput.tsx';
-import { DictionaryPanel } from './components/DictionaryPanel.tsx';
+import { ConfigPanel } from './components/ConfigPanel.tsx';
+import { Scoreboard } from './components/GamePanel.tsx';
 import { KeyPanel } from './components/KeyPanel.tsx';
 import { Toolbar } from './components/Toolbar.tsx';
 import { Tools } from './components/Tools.tsx';
@@ -77,6 +79,7 @@ export default function App() {
   const parsed = usePuzzle((s) => s.parsed);
   const guessedCount = usePuzzle((s) => parsed.cipherLetters.filter((c) => c in s.key).length);
   const noDictionary = useDictionary((s) => s.selectedId === null);
+  const gameMode = useGame((s) => s.enabled);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -88,6 +91,13 @@ export default function App() {
             anywhere.
           </p>
         </header>
+
+        <section
+          aria-label="Configuration"
+          className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50"
+        >
+          <ConfigPanel />
+        </section>
 
         <CiphertextInput value={draft} onChange={setDraft} />
 
@@ -107,12 +117,15 @@ export default function App() {
                   <p>Type a letter to guess · arrow keys move · Backspace clears</p>
                   <p>
                     {noDictionary
-                      ? 'Choose a dictionary below to see how many words each cipher word could be.'
-                      : 'The number under each word is how many dictionary words fit; click it to see them and fill one in.'}
+                      ? 'Choose a dictionary under Configuration to see how many words each cipher word could be.'
+                      : gameMode
+                        ? 'Stuck? Click a ? for a hint: how many dictionary words fit. Click the number for a second hint: the words.'
+                        : 'The number under each word is how many dictionary words fit; click it to see them and fill one in.'}
                   </p>
                 </div>
                 <Toolbar />
               </div>
+              <Scoreboard />
               <DecodePanel />
               <ConflictSummary />
               <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50">
@@ -130,13 +143,6 @@ export default function App() {
           className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50"
         >
           <Tools />
-        </section>
-
-        <section
-          aria-label="Dictionary"
-          className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-6 dark:border-slate-800 dark:bg-slate-900/50"
-        >
-          <DictionaryPanel />
         </section>
 
         <footer className="border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">

@@ -113,6 +113,8 @@ export interface MatchResult {
   count: number;
   /** The most frequent fitting words, up to the requested limit. */
   top: string[];
+  /** Position in the dictionary of the most frequent fitting word (0 = most common), or null if none fits. */
+  bestRank: number | null;
 }
 
 /**
@@ -122,7 +124,7 @@ export interface MatchResult {
  */
 export function matchWord(index: PatternIndex, shape: WordShape, key: Key, limit: number): MatchResult {
   const group = index.groups.get(shape.pattern);
-  if (!group) return { count: 0, top: [] };
+  if (!group) return { count: 0, top: [], bestRank: null };
 
   // One check per distinct cipher letter (the pattern already guarantees repeats agree).
   const checks: { pos: number; guess: string | undefined }[] = [];
@@ -136,6 +138,7 @@ export function matchWord(index: PatternIndex, shape: WordShape, key: Key, limit
   const length = shape.ciphers.length;
 
   let count = 0;
+  let bestRank: number | null = null;
   const top: string[] = [];
   for (const i of group) {
     const word = index.words[i]!;
@@ -151,8 +154,9 @@ export function matchWord(index: PatternIndex, shape: WordShape, key: Key, limit
     }
     if (fits) {
       count++;
+      bestRank ??= i;
       if (top.length < limit) top.push(word);
     }
   }
-  return { count, top };
+  return { count, top, bestRank };
 }
